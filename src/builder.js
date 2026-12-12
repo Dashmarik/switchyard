@@ -129,11 +129,9 @@ const fsel=(name,val,opts,attr='')=>`<select class="${FIELD_SM}" ${attr}>${opts.
 const XB=(attr,label,size=13)=>`<button type="button" class="${btn('ghost','icon-sm')}" ${attr} aria-label="${label}">${ic('x',size)}</button>`;
 const ISEC='border-t border-line py-4';
 function palette(){
-  const con=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'];
-  return `${PanelHead('Providers',{count:8})}
-  ${Hint('Drag one onto a rule’s route to add it.','-mt-1 mb-3')}
-  ${con.map(k=>`<div class="js-prov mb-2 flex items-center gap-3 rounded-lg bg-surface-raised py-3 pl-2 pr-4 shadow-raised" data-id="${k}"><span class="${GRIP} cursor-grab hover:bg-surface-sunken hover:text-fg" data-drag="prov">${ic('grip',14)}</span>${ProviderLogo(k)}<div class="min-w-0"><b class="block text-body font-medium">${PV[k].n}</b><small class="whitespace-nowrap text-caption text-fg-muted">${ACC[k].length} account${ACC[k].length>1?'s':''} · ${PV[k].auth} approved</small></div>${k==='adyen'?`<span class="ml-auto shrink-0">${StatusBadge('warning','Degraded')}</span>`:''}</div>`).join('')}
-  ${SectionLabel('How it runs','mt-6')}
+  return `${EmptyState({icon:ic('route',20),title:'Select a rule',body:'Its conditions, route and fallbacks open here. Click a tile, or tab to one and press Enter.',min:'min-h-64'})}
+  <div class="border-t border-line pt-2"></div>
+  ${SectionLabel('How it runs','mt-4')}
   <ol class="grid list-decimal gap-2 pl-4 text-caption text-fg-secondary"><li>Collections run top to bottom. If a payment fails <b class="font-medium">Only if</b>, the whole collection is skipped.</li><li>Inside, the first rule whose conditions all match wins.</li><li>Its route tries each provider in order. Soft declines move to the next one.</li></ol>
   ${SectionLabel('Route marks','mt-6')}
   <div class="grid gap-2 text-caption text-fg-secondary">
