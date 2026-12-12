@@ -69,7 +69,7 @@ fallback:[
 /* volumes on the tiles come from today's data where a rule exists in it */
 ['deposit','withdrawal'].forEach(t=>M[t].forEach(c=>c.rules.forEach(r=>{const n=TODAY.filter(p=>p.r===r.id).length;if(RULES.some(x=>x.id===r.id))r.v=fmtN(n);else if(r.id==='wd-name')r.v='3';else if(r.id==='wd-new')r.v='2'})));
 const TABS=[['deposit','Deposits'],['withdrawal','Withdrawals'],['tds','3-D Secure'],['fallback','Global fallback']];
-let tab='deposit',sel=null,mode='palette',changes=[],hist=[],collapsed={};
+let gsel=null,tab='deposit',sel=null,mode='palette',changes=[],hist=[],collapsed={};
 const snap=()=>hist.push(JSON.stringify(M));
 const log=t=>{changes.push(t);};
 const findRule=id=>{for(const c of M[tab]){const i=c.rules.findIndex(r=>r.id===id);if(i>-1)return{c,i,r:c.rules[i]}}return null};
@@ -96,13 +96,13 @@ const rtile=(r,c)=>{N++;return `<div class="${RULE_TILE} ${r.off?'hatch shadow-n
   <span class="col-start-4 row-start-1 md:col-start-auto md:row-start-auto">${Switch({checked:!r.off,'data-rtog':r.id,'aria-label':'Rule on',disabled:!!r.locked})}</span>
 </div>`};
 const FlowConnector=()=>`<div class="js-flow flex items-center gap-2 px-10 py-3 text-caption text-fg-muted" aria-hidden="true"><span class="h-px flex-1 bg-line-strong"></span>No match ${ic('down',12)}<span class="h-px flex-1 bg-line-strong"></span></div>`;
-const ctile=(c,i,arr)=>`<section class="js-col rounded-lg bg-surface-panel p-4 ring-1 ring-inset ring-line transition-opacity data-[test=skip]:opacity-40 ${c.off?'opacity-50':''}" data-id="${c.id}" data-cid="${c.id}" ${c.locked?'data-locked':''}>
+const ctile=(c,i,arr)=>`<section class="js-col rounded-lg bg-surface-panel p-4 ring-inset transition-opacity ${gsel===c.id&&mode==='group'?'ring-2 ring-fg':'ring-1 ring-line'} data-[test=skip]:opacity-40 ${c.off?'opacity-50':''}" data-id="${c.id}" data-cid="${c.id}" ${c.locked?'data-locked':''}>
   <header class="flex flex-wrap items-center gap-3 px-1 pb-3">
     <span class="${GRIP} ${c.locked?'cursor-default':'cursor-grab hover:bg-surface-sunken hover:text-fg'}" ${c.locked?'':'data-drag="col"'} title="${c.locked?'Always last':'Drag group'}">${ic(c.locked?'lock':'grip',15)}</span>
-    <h3 class="text-body-lg">${esc(c.name)}</h3>${Count(c.rules.length)}${c.id==='blocks'?StatusBadge('neutral','Checked first'):c.locked?StatusBadge('neutral','Always last'):''}
+    <h3 class="text-body-lg"><button type="button" class="rounded-xs hover:underline hover:underline-offset-4" data-gsel="${c.id}" title="Group settings">${esc(c.name)}</button></h3>${Count(c.rules.length)}${c.off?StatusBadge('pending','Off'):''}${c.id==='blocks'?StatusBadge('neutral','Checked first'):c.locked?StatusBadge('neutral','Always last'):''}
     <span class="flex flex-wrap items-center gap-1 max-md:order-last max-md:w-full"><span class="mr-1 text-caption font-medium text-fg-muted">Only if</span>${c.pre.length?c.pre.map(cchip).join(''):ConditionChip(['','','All payments'])}</span>
     <span class="js-why text-caption font-medium text-danger-fg empty:hidden"></span>
-    <button type="button" class="${btn('ghost','icon-sm','ml-auto')}" data-coll="${c.id}" aria-label="${collapsed[c.id]?'Expand':'Collapse'}" aria-expanded="${!collapsed[c.id]}">${ic(collapsed[c.id]?'down':'up',14)}</button></header>
+    <button type="button" class="${btn('ghost','sm','ml-auto','leading')}" data-gsel="${c.id}" aria-label="Edit ${esc(c.name)}">${ic('sliders',14,1.2,14)}Edit group</button><button type="button" class="${btn('ghost','icon-sm')}" data-coll="${c.id}" aria-label="${collapsed[c.id]?'Expand':'Collapse'}" aria-expanded="${!collapsed[c.id]}">${ic(collapsed[c.id]?'down':'up',14)}</button></header>
   ${c.note&&!collapsed[c.id]?`<p class="mx-1 mb-2 text-caption text-fg-muted">${esc(c.note)}</p>`:''}
   <div class="js-list flex min-h-2 flex-col gap-3" role="list" ${collapsed[c.id]?'hidden':''}>${c.rules.map(r=>rtile(r,c)).join('')}</div>
   ${collapsed[c.id]?(()=>{N+=c.rules.length;return `<div class="truncate px-2 py-1 text-caption text-fg-muted">${c.rules.length} rules hidden · ${c.rules.map(r=>esc(r.name)).join(' · ')}</div>`})():c.locked?'':`<button type="button" class="mt-1 flex h-9 w-full items-center gap-2 rounded-sm px-3 text-caption text-fg-muted hover:bg-surface-raised hover:text-fg" data-addrule="${c.id}">${ic('plus',13)}Add rule</button>`}
@@ -112,7 +112,7 @@ const BF={q:'',prov:'',st:''};
 const ruleState=r=>r.off?'off':r.bad?'attention':r.a.t==='decline'?'declining':r.a.t==='hold'?'hold':'healthy';
 const bfMatch=r=>{const q=BF.q.trim().toLowerCase();if(q&&!(r.name+' '+r.c.map(c=>c.join(' ')).join(' ')).toLowerCase().includes(q))return false;if(BF.prov&&!(r.a.r||[]).some(h=>h[0]===BF.prov))return false;if(BF.st&&ruleState(r)!==BF.st)return false;return true};
 const bfOn=()=>BF.q||BF.prov||BF.st;
-function board(){N=0;const html=`<div id="cols" class="flex flex-col gap-4">${M[tab].map(ctile).join('')}</div>`;if(!bfOn())return html;
+function board(){N=0;const html=`<div id="cols" class="flex flex-col gap-4">${M[tab].map(ctile).join('')}</div><button type="button" class="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-control text-body text-fg-secondary hover:border-fg-muted hover:bg-surface-panel hover:text-fg" data-gnew>${ic('plus',14)}New group</button>`;if(!bfOn())return html;
   const n=M[tab].reduce((a,c)=>a+c.rules.filter(bfMatch).length,0);
   return `<div class="mb-3 flex items-center gap-2 text-caption text-fg-muted">${ic('filter',16,1,16)}${n} of ${ccount()} rules match<button type="button" class="ml-1 font-medium text-fg-secondary hover:text-fg" data-bf-clear>Clear</button></div>`+(n?html:EmptyState({icon:ic('route',20),title:'No rules match',body:'Try another provider or state, or clear the search.',min:'min-h-60'}))}
 const bfApply=()=>{if(!bfOn())return;document.querySelectorAll('#board .js-rule').forEach(el=>{const f=findRule(el.dataset.id);if(f&&!bfMatch(f.r))el.hidden=true});document.querySelectorAll('#board .js-col').forEach(c=>{if(![...c.querySelectorAll('.js-rule')].some(x=>!x.hidden)){c.hidden=true;const n=c.nextElementSibling;if(n&&n.classList.contains('js-flow'))n.hidden=true}})};
@@ -128,6 +128,7 @@ const OPS=['is','is not','is in','is not in','>','<','between','matches regex'];
 const fsel=(name,val,opts,attr='')=>`<select class="${FIELD_SM}" ${attr}>${opts.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
 const XB=(attr,label,size=13)=>`<button type="button" class="${btn('ghost','icon-sm')}" ${attr} aria-label="${label}">${ic('x',size)}</button>`;
 const ISEC='border-t border-line py-4';
+const CROW='mb-2 grid grid-cols-[minmax(0,1.2fr)_4.5rem_minmax(0,1fr)_1.75rem] items-center gap-2';
 function palette(){
   return `${EmptyState({icon:ic('route',20),title:'Select a rule',body:'Its conditions, route and fallbacks open here. Click a tile, or tab to one and press Enter.',min:'min-h-64'})}
   <div class="border-t border-line pt-2"></div>
@@ -146,7 +147,6 @@ function inspector(){
   const f=findRule(sel);if(!f){mode='palette';return palette()}
   const {r,c}=f,a=r.a,ro=r.locked;
   const allIdx=M[tab].flatMap(x=>x.rules).findIndex(x=>x.id===r.id)+1;
-  const CROW='mb-2 grid grid-cols-[minmax(0,1.2fr)_4.5rem_minmax(0,1fr)_1.75rem] items-center gap-2';
   const condRow=(x,i)=>`<div class="${CROW}"><select class="${FIELD_SM}" data-cf="${i}" aria-label="Field">${Object.entries(FIELDS).map(([g,fs])=>`<optgroup label="${g}">${fs.map(o=>`<option ${o===x[0]?'selected':''}>${o}</option>`).join('')}</optgroup>`).join('')}${Object.values(FIELDS).flat().includes(x[0])?'':`<option selected>${esc(x[0])}</option>`}</select>${fsel('',x[1],OPS,`data-co="${i}" aria-label="Operator"`)}<input class="${FIELD_SM}" value="${esc(x[2])}" data-cv="${i}" aria-label="Value">${XB(`data-cdel="${i}"`,'Remove condition')}
     ${x[0]==='Time'?`<div class="col-span-full flex flex-wrap items-center gap-1 py-2">${['M','T','W','T','F','S','S'].map(d=>`<button type="button" data-day aria-pressed="true" class="size-7 rounded-xs bg-surface-sunken text-caption text-fg-muted aria-pressed:bg-fg aria-pressed:text-surface-raised">${d}</button>`).join('')}<input class="${FIELD_SM} w-16!" value="01:00" aria-label="From"><span>–</span><input class="${FIELD_SM} w-16!" value="05:00" aria-label="To"><span class="font-mono text-micro text-fg-muted">UTC</span></div>`:''}</div>`;
   const HOP='js-hop mb-2 grid grid-cols-[1rem_1.5rem_minmax(0,1.2fr)_minmax(0,1fr)_auto_1.75rem] items-center gap-2 rounded-lg bg-surface-raised p-2 shadow-raised';
@@ -189,7 +189,7 @@ function tester(){
   ${SectionLabel('Presets','mt-6')}
   ${[['UK Visa, declined on Adyen today',{m:'Card',brand:'Visa',ic:'GB',amt:2400,dec:true,ftd:false,vip:false}],['First deposit, German Mastercard',{m:'Card',brand:'Mastercard',ic:'DE',amt:500,dec:false,ftd:true,vip:false}],['Pix, Brazil',{m:'Pix',brand:'Visa',ic:'BR',amt:300,dec:false,ftd:false,vip:false}],['€14,000 UK card',{m:'Card',brand:'Visa',ic:'GB',amt:14000,dec:false,ftd:false,vip:false}]].map(([l,o])=>`<button type="button" class="${btn('secondary','sm','mb-2 w-full justify-between','trailing')}" data-preset='${JSON.stringify(o)}'>${l}${ic('arrow',16,1.2,16)}</button>`).join('')}`;
 }
-function side(){return mode==='test'?tester():sel?inspector():palette()}
+function side(){return mode==='test'?tester():mode==='group'&&gsel&&M[tab].some(c=>c.id===gsel)?gpanel():sel?inspector():palette()}
 
 /* ---------- evaluator ---------- */
 const P={blocks:()=>true,vip:p=>p.vip,ftd:p=>p.ftd,cards:p=>p.m==='Card',bank:p=>['Pay-by-bank','Pix'].includes(p.m),wallets:p=>['Skrill','USDC'].includes(p.m),default:()=>true};
@@ -216,13 +216,27 @@ function run(){
 
 /* ---------- page ---------- */
 let rtTipOff=false;try{rtTipOff=localStorage.getItem('sy-rt-tip')==='off'}catch(e){}
-const rtTip=()=>rtTipOff?'':`<div class="mb-4 flex items-center gap-3 rounded-md bg-surface-panel px-4 py-2.5 text-caption text-fg-secondary ring-1 ring-inset ring-line" id="rtTip">${ic('info',16,1,16)}<span class="flex-1">${tab==='deposit'?'Payments go top to bottom. A group is skipped when its <b class="font-medium text-fg">Only if</b> doesn’t match; inside it, the first rule that matches picks the providers.':tab==='withdrawal'?'Payouts go top to bottom. The first rule that matches decides: hold it for approvers, or send it back the way the money came in.':tab==='tds'?'Decides whether a card payment asks the issuer to skip the 3-D Secure challenge, or always shows it.':'Only runs while a provider is down. It replaces the whole route for 10 minutes.'}</span><button type="button" class="${btn('ghost','icon-sm')}" data-rt-tip aria-label="Hide this tip">${ic('x',14)}</button></div>`;
+const rtTip=()=>rtTipOff?'':`<div class="mb-4 flex items-center gap-3 rounded-md bg-surface-panel px-4 py-2.5 text-caption text-fg-secondary ring-1 ring-inset ring-line" id="rtTip">${ic('info',16,1,16)}<span class="flex-1">${tab==='deposit'?'Payments go top to bottom. A group is skipped when its <b class="font-medium text-fg">Only if</b> doesn’t match; inside it, the first rule that matches picks the providers.':tab==='withdrawal'?'Payouts go top to bottom. The first rule that matches decides: hold it for approvers, or send it back the way the money came in.':tab==='tds'?'Decides whether a card payment asks the issuer to skip the 3-D Secure challenge, or always shows it. Add and edit these rules here.':'Only runs while a provider is down. It replaces the whole route for 10 minutes. Add and edit these rules here.'}</span><button type="button" class="${btn('ghost','icon-sm')}" data-rt-tip aria-label="Hide this tip">${ic('x',14)}</button></div>`;
 document.addEventListener('click',e=>{if(e.target.closest('[data-rt-tip]')){rtTipOff=true;try{localStorage.setItem('sy-rt-tip','off')}catch(_){}document.getElementById('rtTip')?.remove()}});
 /* the guided flow reads deposit groups and adds the finished rule here */
 const addQuick=c=>{const id='new-'+Date.now().toString(36);const nr={id,name:'New rule',c:[['Amount','>','€0']],a:{t:'route',s:'Priority',r:[R('nuvei','Default')]},v:'—',off:1};
     sel=id;mode='insp';change(`Added “New rule” to ${c.name} (off until you turn it on)`,()=>{c.rules.unshift(nr)});flash(id);setTimeout(()=>{const n=$('[data-rname]');n&&n.select()},50);};
-window.rtGroups=()=>M.deposit.filter(c=>!c.locked&&c.id!=='blocks');
-window.rtInsert=(gid,pos,rule)=>{const c=M.deposit.find(x=>x.id===gid);if(!c)return;rule.a.r=rule.a.r.map(h=>[h[0],h[1]||(ACC[h[0]]||['Default'])[0],h[2]]);tab='deposit';snap();c.rules.splice(Math.max(0,Math.min(pos,c.rules.length)),0,rule);sel=rule.id;mode='insp'};
+function gpanel(){const i=M[tab].findIndex(c=>c.id===gsel),c=M[tab][i],ro=!!c.locked;
+  const movable=!ro&&!(c.id==='blocks');const last=M[tab].filter(x=>!x.locked).length-1;
+  const allF=Object.values(FIELDS).flat();
+  const prow=(x,j)=>`<div class="${CROW}"><select class="${FIELD_SM}" data-gcf="${j}" aria-label="Field">${Object.entries(FIELDS).map(([g,fs])=>`<optgroup label="${g}">${fs.map(o=>`<option ${o===x[0]?'selected':''}>${o}</option>`).join('')}</optgroup>`).join('')}${allF.includes(x[0])?'':`<option selected>${esc(x[0])}</option>`}</select><select class="${FIELD_SM}" data-gco="${j}" aria-label="Operator">${[...new Set([x[1],...OPS])].map(o=>`<option ${o===x[1]?'selected':''}>${o}</option>`).join('')}</select><input class="${FIELD_SM}" value="${esc(x[2])}" data-gcv="${j}" aria-label="Value">${XB(`data-gcdel="${j}"`,'Remove condition')}</div>`;
+  return `<div class="mb-2 flex items-center justify-between"><span class="text-caption font-medium text-fg-muted">Group ${i+1} of ${M[tab].length} · ${TABS.find(t=>t[0]===tab)[1]}</span>${XB('data-close-insp','Close panel',15)}</div>
+  <input class="w-full rounded-md border border-transparent bg-transparent px-2 py-1 -mx-2 text-heading outline-none hover:border-line focus:border-accent focus:ring-4 focus:ring-accent/20" value="${esc(c.name)}" data-gname aria-label="Group name">
+  <label class="mb-2 mt-2 flex items-center gap-2 text-caption text-fg-muted">${Switch({checked:!c.off,'data-gtog':c.id,disabled:ro})}${ro?'Always on · catches what nothing above matched':c.off?'Off · every rule in it is skipped':'On · checked in order'}</label>
+  <div class="${ISEC}">${SectionLabel('Only if · all must match')}${Hint(ro?'The last group takes every payment that reaches it, so it has no filter.':'A payment that fails this skips the whole group and moves to the next one.','mb-2 mt-0')}
+    ${ro?'':c.pre.map(prow).join('')||`<div class="mb-2 rounded-md bg-surface-sunken px-3 py-2 text-caption text-fg-secondary">No filter · every payment enters this group</div>`}${ro?'':Button({variant:'ghost',size:'sm',icon:'plus','data-gcadd':true},'Add condition')}</div>
+  <div class="${ISEC}">${SectionLabel(`Rules · ${c.rules.length}`)}${c.rules.length?`<div class="grid gap-1">${c.rules.map(r=>`<button type="button" class="flex h-9 items-center gap-2 rounded-sm px-2 text-left text-caption hover:bg-surface-muted" data-rsel="${r.id}"><span class="flex-1 truncate ${r.off?'text-fg-muted':'text-fg'}">${esc(r.name)}</span>${r.pend?StatusBadge('pending','Awaiting approval'):r.off?StatusBadge('pending','Off'):''}${ic('right',14)}</button>`).join('')}</div>`:Hint('No rules yet.','mb-2 mt-0')}
+    ${ro?'':Button({variant:'ghost',size:'sm',icon:'plus','data-addrule':c.id},'Add rule')}</div>
+  <div class="${ISEC}">${SectionLabel('Position')}<div class="flex flex-wrap items-center gap-2">${movable?`${Button({size:'sm',icon:'up','data-gmv':'-1',...(i<=(M[tab][0].id==='blocks'?1:0)?{disabled:true}:{})},'Move up')}${Button({size:'sm',icon:'down','data-gmv':'1',...(i>=last?{disabled:true}:{})},'Move down')}`:`<span class="text-caption text-fg-muted">${ro?'Always last.':'Always first: blocks run before any provider sees a payment.'}</span>`}</div></div>
+  ${ro?'':`<div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">${Button({variant:'danger',size:'sm',icon:'trash','data-gdel':true,...(c.rules.length?{disabled:true}:{})},'Delete group')}${c.rules.length?`<span class="text-caption text-fg-muted">Move or delete its ${c.rules.length} rule${c.rules.length>1?'s':''} first.</span>`:''}</div>`}`}
+window.rtGroups=(k='deposit')=>M[k].filter(c=>!c.locked&&c.id!=='blocks'&&!c.id.startsWith('wd-review-x'));
+window.rtAddGroup=(k,name)=>{const id='g-'+Date.now().toString(36);const at=M[k].findIndex(c=>c.locked);M[k].splice(at<0?M[k].length:at,0,{id,name:name||'New group',pre:[],rules:[]});log(`Added group “${name||'New group'}”`);return id};
+window.rtInsert=(gid,pos,rule,k='deposit')=>{const c=M[k].find(x=>x.id===gid);if(!c)return;tab=k;if(rule.a.r)rule.a.r=rule.a.r.map(h=>[h[0],h[1]||(ACC[h[0]]||['Default'])[0],h[2]]);snap();c.rules.splice(Math.max(0,Math.min(pos,c.rules.length)),0,rule);sel=rule.id;mode='insp'};
 window.pgBuilder=()=>{
   const live=13;
   return `${PageHeader({crumbs:['Routing'],title:'Routing',sub:`Live version ${live} · published 24 Nov by Mara Lind · <span id="dstate">${changes.length?`draft has ${changes.length} change${changes.length>1?'s':''}`:'no draft changes'}</span>`,
@@ -327,13 +341,22 @@ document.addEventListener('click',e=>{
   const t=e.target;
   const q=s=>t.closest(s);
   let x;
-  if(x=q('[data-btab]')){tab=x.dataset.btab;sel=null;mode='palette';rerender();return}
+  if(x=q('[data-btab]')){tab=x.dataset.btab;sel=null;gsel=null;mode='palette';rerender();return}
+  if(x=q('[data-gsel]')){gsel=x.dataset.gsel;sel=null;mode='group';$$('#board [data-selected]').forEach(r=>r.removeAttribute('data-selected'));render();return}
+  if(x=q('[data-gnew]')){let id;change('Added a new group',()=>{const at=M[tab].findIndex(c=>c.locked);id='g-'+Date.now().toString(36);M[tab].splice(at<0?M[tab].length:at,0,{id,name:'New group',pre:[],rules:[]})});gsel=id;sel=null;mode='group';render();flash(id);setTimeout(()=>{const n=$('[data-gname]');n&&(n.focus(),n.select())},50);return}
+  if(x=q('[data-rsel]')){sel=x.dataset.rsel;gsel=null;mode='insp';render();flash(sel);return}
+  if(mode==='group'&&gsel){const c=M[tab].find(c=>c.id===gsel);if(c){
+    if(x=q('[data-gtog]')){change(`Turned ${c.off?'on':'off'} group “${c.name}”`,()=>{c.off=!c.off});return}
+    if(x=q('[data-gmv]')){const i=M[tab].indexOf(c),j=i+(+x.dataset.gmv);change(`Moved group “${c.name}” ${+x.dataset.gmv<0?'up':'down'}`,()=>{M[tab].splice(i,1);M[tab].splice(j,0,c)});return}
+    if(x=q('[data-gdel]')){gsel=null;mode='palette';change(`Deleted group “${c.name}”`,()=>{M[tab].splice(M[tab].indexOf(c),1)});return}
+    if(x=q('[data-gcadd]')){change(`Added a filter to “${c.name}”`,()=>c.pre.push(['Method','is','Card']));return}
+    if(x=q('[data-gcdel]')){change(`Removed a filter from “${c.name}”`,()=>c.pre.splice(+x.dataset.gcdel,1));return}}}
   if(x=q('[data-rtog]')){e.stopPropagation();const f=findRule(x.dataset.rtog);change(`Turned ${f.r.off?'on':'off'} “${f.r.name}”`,()=>{f.r.off=!f.r.off});return}
   if(x=q('[data-coll]')){const id=x.dataset.coll;collapsed[id]=!collapsed[id];render(true);return}
-  if(x=q('[data-newrule]')){if(tab==='deposit'){wzStart(null);return}const g=M[tab].find(c=>!c.locked);if(g)addQuick(g);return}
-  if(x=q('[data-addrule]')){const c=M[tab].find(c=>c.id===x.dataset.addrule);if(tab==='deposit'&&rtGroups().some(g=>g.id===c.id)){wzStart(c.id);return}addQuick(c);return}
+  if(x=q('[data-newrule]')){if(tab==='deposit'||tab==='withdrawal'){wzStart(null,tab);return}const g=M[tab].find(c=>!c.locked);if(g)addQuick(g);return}
+  if(x=q('[data-addrule]')){const c=M[tab].find(c=>c.id===x.dataset.addrule);if((tab==='deposit'||tab==='withdrawal')&&rtGroups(tab).some(g=>g.id===c.id)){wzStart(c.id,tab);return}addQuick(c);return}
   if(x=q('[data-test]')){mode='test';sel=null;if(tab!=='deposit'){tab='deposit';rerender();return}$('#bside').innerHTML=side();$$('#board [data-selected]').forEach(r=>r.removeAttribute('data-selected'));return}
-  if(x=q('[data-close-insp]')){sel=null;mode='palette';render();return}
+  if(x=q('[data-close-insp]')){sel=null;gsel=null;mode='palette';render();return}
   if(x=q('[data-preset]')){Object.assign(T,JSON.parse(x.dataset.preset));$('#bside').innerHTML=side();run();return}
   if(x=q('[data-run]')){run();return}
   if(x=q('[data-undo]')){if(!hist.length)return;const s=JSON.parse(hist.pop());Object.keys(M).forEach(k=>M[k]=s[k]);changes.pop();render();toast('Undone','The last change was reversed.',false);return}
@@ -352,6 +375,11 @@ document.addEventListener('change',e=>{
   if(!$('#board'))return;const t=e.target,f=sel&&findRule(sel);const d=t.dataset;
   if(d.t!==undefined){T[d.t]=d.t==='amt'?+t.value||0:t.value;return}
   if(d.tb!==undefined){T[d.tb]=t.checked;return}
+  if(mode==='group'&&gsel){const c=M[tab].find(c=>c.id===gsel);if(c){
+    if(d.gname!==undefined){const v=t.value.trim()||c.name;change(`Renamed group “${c.name}” to “${v}”`,()=>c.name=v);return}
+    if(d.gcf!==undefined){change(`Edited the filter of “${c.name}”`,()=>c.pre[+d.gcf][0]=t.value);return}
+    if(d.gco!==undefined){change(`Edited the filter of “${c.name}”`,()=>c.pre[+d.gco][1]=t.value);return}
+    if(d.gcv!==undefined){change(`Edited the filter of “${c.name}”`,()=>c.pre[+d.gcv][2]=t.value);return}}}
   if(!f)return;
   if(d.rname!==undefined)change(`Renamed “${f.r.name}” to “${t.value}”`,()=>f.r.name=t.value);
   else if(d.cf!==undefined)change(`Edited a condition in “${f.r.name}”`,()=>f.r.c[+d.cf][0]=t.value);
@@ -366,7 +394,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
   if(!$('#board'))return;
   if(e.key==='Escape'&&D){endDrag(true);return}
-  if(e.key==='Escape'&&(sel||mode==='test')&&!document.querySelector('[data-scrim][data-open]')){sel=null;mode='palette';render();return}
+  if(e.key==='Escape'&&(sel||mode==='test'||mode==='group')&&!document.querySelector('[data-scrim][data-open]')){sel=null;gsel=null;mode='palette';render();return}
   const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();$('[data-undo]')?.click();return}
   if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&sel&&!inField){

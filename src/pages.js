@@ -339,14 +339,15 @@ function pgRule(id){
 }
 
 /* ---------- new rule wizard ---------- */
-const WZ0=()=>({step:1,group:'cards',pos:0,strat:'priority',name:'UK cards — weekend',prov:['checkout','adyen'],share:[70,30],
+const WZ0=()=>({step:1,kind:'deposit',hold:{n:2,who:'Payments ops or Admin',lim:'24 h'},wact:'route',newName:'',group:'cards',pos:0,strat:'priority',name:'UK cards — weekend',prov:['checkout','adyen'],share:[70,30],
   conds:[{f:'Issuer country',op:'is',v:['GB']},{f:'Day',op:'is',v:['Saturday','Sunday']}]});
 let wz=WZ0();
 /* each group's "Only if": the field it locks and the share of payments it lets through */
 const GRP={vip:{f:'Customer tag',x:.04},ftd:{f:'First deposit',x:.09},cards:{f:'Method',x:.62},bank:{f:'Method',x:.17},wallets:{f:'Method',x:.07}};
-const wzGroup=()=>(window.rtGroups?rtGroups():[]).find(g=>g.id===wz.group);
+const wzGroup=()=>wz.group==='__new'?{id:'__new',name:wz.newName.trim()||'New group',pre:[],rules:[]}:(window.rtGroups?rtGroups(wz.kind):[]).find(g=>g.id===wz.group);
 const preTxt=p=>p.map(c=>c.join(' ')).join(' · ');
-window.wzStart=gid=>{wz=WZ0();if(gid){wz.group=gid;wz.step=2}const f=GRP[wz.group]?.f;wz.conds=wz.conds.filter(c=>c.f!==f);if(gid&&gid!=='cards'){wz.name='';wz.conds=[]}
+const wzKind=k=>{wz.kind=k;wz.pos=0;wz.conds=[];if(k==='withdrawal'){wz.group='wd-route';wz.name='';wz.prov=['wise','nuvei'];wz.strat='priority';wz.wact='route'}else{const d=WZ0();Object.assign(wz,{group:d.group,name:d.name,conds:d.conds,prov:d.prov,strat:'priority'})}};
+window.wzStart=(gid,kind)=>{wz=WZ0();if(kind==='withdrawal')wzKind('withdrawal');if(gid){wz.group=gid;wz.step=2}const f=GRP[wz.group]?.f;wz.conds=wz.conds.filter(c=>c.f!==f);if(gid&&gid!=='cards'&&wz.kind==='deposit'){wz.name='';wz.conds=[]}
   if(location.hash==='#rule-new')rerender();else location.hash='#rule-new'};
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 /* w = share of a week's payments each value catches; drives the live estimate */
@@ -359,22 +360,36 @@ const WF={
   'Customer tag':{ops:['is','is not'],w:{VIP:.04,'New client':.11,'High risk':.03}},
   'First deposit':{ops:['is'],w:{Yes:.09,No:.91}},
   'Day':{ops:['is','is not'],w:Object.fromEntries(DAYS.map(d=>[d,.143415]))}};
-const WEEK=87360;
-const wzFactor=c=>{const F=WF[c.f];if(F.input){const n=parseFloat(String(c.v[0]||'').replace(/[^0-9.]/g,''));if(!n)return 1;const p=Math.exp(-n/700);return c.op==='>'?p:1-p}
+const WFW={
+  'Last deposit method':{ops:['is','is not'],w:{Card:.58,'Pay-by-bank':.2,Skrill:.06,Neteller:.04,Pix:.07,USDC:.05}},
+  'Amount':{ops:['>','<'],input:true,ph:'5,000'},
+  'Currency':{ops:['is','is not'],w:{EUR:.47,GBP:.31,USD:.13,BRL:.09}},
+  'Payout account age':{ops:['<','>'],input:true,ph:'30',unit:'days'},
+  'Account holder name match':{ops:['is'],w:{Yes:.97,No:.03}},
+  'Customer tag':{ops:['is','is not'],w:{VIP:.06,'New client':.08,'High risk':.03}}};
+const WFK=()=>wz.kind==='withdrawal'?WFW:WF;
+const WEEK=87360,WEEKW=11900;
+const wzFactor=c=>{const F=WFK()[c.f];if(F.input){const n=parseFloat(String(c.v[0]||'').replace(/[^0-9.]/g,''));if(!n)return 1;const p=F.unit?Math.exp(-n/250):Math.min(1,Math.pow(250/n,1.1));return c.op==='>'?p:1-p}
   if(!c.v.length)return 1;const x=Math.min(1,c.v.reduce((a,v)=>a+(F.w[v]||0),0));return c.op==='is not'?1-x:x};
-const wzCount=()=>Math.round(WEEK*(GRP[wz.group]?.x??1)*wz.conds.reduce((a,c)=>a*wzFactor(c),1));
-const wzMatch=()=>{const g=wzGroup();const l0=g?g.pre.map(p=>p[0]==='Method'&&p[1]==='is'?p[2]:p.join(' ')):[];const l=wz.conds.filter(c=>c.v.length&&String(c.v[0]).trim()).map(c=>{const F=WF[c.f];
-  if(F.input){const n=parseFloat(String(c.v[0]).replace(/[^0-9.]/g,''));return `Amount ${c.op} €${n?fmtN(n):c.v[0]}`}
+const wzCount=()=>Math.round((wz.kind==='withdrawal'?WEEKW:WEEK)*(GRP[wz.group]?.x??1)*wz.conds.reduce((a,c)=>a*wzFactor(c),1));
+const wzMatch=()=>{const g=wzGroup();const l0=g?g.pre.map(p=>p[0]==='Method'&&p[1]==='is'?p[2]:p.join(' ')):[];const l=wz.conds.filter(c=>c.v.length&&String(c.v[0]).trim()).map(c=>{const F=WFK()[c.f];
+  if(F.input){const n=parseFloat(String(c.v[0]).replace(/[^0-9.]/g,''));return F.unit?`${c.f} ${c.op} ${n||c.v[0]} ${F.unit}`:`Amount ${c.op} €${n?fmtN(n):c.v[0]}`}
   const v=c.f==='Day'&&c.v.length===2&&c.v.includes('Saturday')&&c.v.includes('Sunday')?'Sat–Sun':c.v.join(', ');
   return c.op==='is'?(c.f==='Method'||c.f==='Day'?v:`${c.f.replace('Issuer country','Issuer')} ${v}`):`${c.f} ${c.op} ${v}`});const all=[...l0,...l];return all.length?all.join(' · '):'Every payment'};
 const wzPosTxt=()=>{const g=wzGroup();if(!g)return '—';return wz.pos===0?`Top of ${g.name}`:wz.pos>=g.rules.length?`Bottom of ${g.name}`:`${g.name}, after “${g.rules[wz.pos-1].name}”`};
-const WZ_PROV=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'];
+const WZ_PROV0=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'],WZ_PROVW=['wise','nuvei','checkout','trustly','ebanx','bvnk'];
+const wzProvs=()=>wz.kind==='withdrawal'?WZ_PROVW:WZ_PROV0;
 const wzShares=()=>{const n=wz.prov.length;wz.share=wz.prov.map((_,i)=>i?Math.floor(100/n):100-Math.floor(100/n)*(n-1))};
 const WZ_T=[
   {group:'cards',name:'UK cards to local acquirer',conds:[{f:'Issuer country',op:'is',v:['GB']}],strat:'priority',prov:['checkout','adyen']},
   {group:'cards',name:'Cards · cascade on soft declines',conds:[],strat:'priority',prov:['adyen','checkout','nuvei']},
   {group:'cards',name:'EU cards · 70 / 30 cost test',conds:[{f:'Currency',op:'is',v:['EUR']}],strat:'split',prov:['adyen','nuvei'],share:[70,30]}];
-const wzSum=()=>`<section class="${PANEL}" id="wzSum">${PanelHead('Summary')}${DataList([['Name',esc(wz.name)||'<span class="text-fg-muted">Untitled</span>'],['Group',esc(wzGroup()?.name||'—')],['Matches',esc(wzMatch())],['Route',wz.step>2?chain(wz.prov,{short:true}):'None yet'],['Position',esc(wzPosTxt())],['Owner','Mara Lind']])}</section>`;
+const WZ_TW=[
+  {group:'wd-review',name:'Large payouts need two people',conds:[{f:'Amount',op:'>',v:['5000']}],wact:'hold',hold:{n:2,who:'Payments ops or Admin',lim:'24 h'}},
+  {group:'wd-review',name:'New payout account waits for a person',conds:[{f:'Payout account age',op:'<',v:['30']}],wact:'hold',hold:{n:1,who:'Payments ops',lim:'24 h'}},
+  {group:'wd-route',name:'Back to card, Visa Direct',conds:[{f:'Last deposit method',op:'is',v:['Card']}],wact:'route',prov:['nuvei','checkout']}];
+const wzActTxt=()=>wz.kind==='withdrawal'&&wz.wact==='hold'?`Hold for ${wz.hold.n===2?'two approvers':'one approver'} · ${wz.hold.who} · ${wz.hold.lim}`:'';
+const wzSum=()=>`<section class="${PANEL}" id="wzSum">${PanelHead('Summary')}${DataList([['Name',esc(wz.name)||'<span class="text-fg-muted">Untitled</span>'],['Type',wz.kind==='withdrawal'?'Withdrawals':'Deposits'],['Group',esc(wzGroup()?.name||'—')],['Matches',esc(wzMatch())],['Then',wz.step>2?(wzActTxt()?`Hold · ${wz.hold.n} ${wz.hold.n===1?'person':'people'} · ${wz.hold.lim}`:chain(wz.prov,{short:true})):'Not set yet'],['Position',esc(wzPosTxt())],['Owner','Mara Lind']])}</section>`;
 function pgNew(){
   const s=wz.step;
   const st=(n,l)=>`<span class="flex items-center gap-2 whitespace-nowrap ${s===n?'font-medium text-fg':'text-fg-muted'}"><span class="grid size-7 place-items-center rounded-full text-micro ${s===n?'bg-fg text-surface-raised':s>n?'bg-accent-subtle text-accent-fg':'border border-line-control'}">${s>n?ic('check',11,2.4):n}</span>${l}</span>`;
@@ -382,20 +397,26 @@ function pgNew(){
   const sum=wzSum();
   const row=`mt-6 flex items-center justify-between`;
   let body;
-  if(s===1){const gs=window.rtGroups?rtGroups():[];
-    body=`<section class="${PANEL}">${PanelHead('Which group should it join?')}
-    <p class="mb-4 text-caption text-fg-muted">Groups run top to bottom. The group’s <b class="font-medium text-fg-secondary">Only if</b> is checked first, so your rule only sees payments that pass it.</p>
-    <div class="grid gap-2" role="radiogroup" aria-label="Group">${gs.map(g=>`<button type="button" role="radio" aria-checked="${wz.group===g.id}" data-wzg="${g.id}" class="flex items-center gap-4 rounded-md bg-surface-raised px-4 py-3 text-left shadow-raised ring-inset hover:ring-1 hover:ring-line-strong aria-checked:ring-2 aria-checked:ring-fg">
-      <span class="grid size-4 shrink-0 place-items-center rounded-full border ${wz.group===g.id?'border-fg':'border-line-control'}">${wz.group===g.id?'<i class="size-2 rounded-full bg-fg"></i>':''}</span>
-      <span class="min-w-0 flex-1"><b class="block text-body-lg">${esc(g.name)}</b><span class="mt-1 flex flex-wrap items-center gap-1 text-caption text-fg-muted">Only if ${g.pre.length?g.pre.map(ConditionChip).join(''):ConditionChip(['','','All payments'])}</span></span>
-      <span class="shrink-0 text-right text-caption text-fg-muted">${g.rules.length} rule${g.rules.length===1?'':'s'}${g.id==='cards'?`<span class="mt-1 block">${StatusBadge('neutral','Most used')}</span>`:''}</span></button>`).join('')}</div>
-    <div class="${row}">${Button({variant:'ghost',href:'#routing',icon:'back'},'Cancel')}${Button({variant:'primary','data-wz':2,iconRight:'arrow'},'Continue')}</div></section>`}
+  if(s===1){const gs=window.rtGroups?rtGroups(wz.kind):[];
+    const kc=(k,i,t,d)=>`<button type="button" role="radio" aria-checked="${wz.kind===k}" data-wzk="${k}" class="flex items-start gap-3 rounded-md bg-surface-raised p-4 text-left shadow-raised ring-inset hover:ring-1 hover:ring-line-strong aria-checked:ring-2 aria-checked:ring-fg"><span class="grid size-9 shrink-0 place-items-center rounded-sm bg-surface-sunken">${ic(i,16)}</span><span><b class="block text-body-lg">${t}</b><span class="text-caption text-fg-muted">${d}</span></span></button>`;
+    const gr=(id,name,pre,cnt,extra='')=>`<button type="button" role="radio" aria-checked="${wz.group===id}" data-wzg="${id}" class="flex w-full items-center gap-4 rounded-md bg-surface-raised px-4 py-3 text-left shadow-raised ring-inset hover:ring-1 hover:ring-line-strong aria-checked:ring-2 aria-checked:ring-fg">
+      <span class="grid size-4 shrink-0 place-items-center rounded-full border ${wz.group===id?'border-fg':'border-line-control'}">${wz.group===id?'<i class="size-2 rounded-full bg-fg"></i>':''}</span>
+      <span class="min-w-0 flex-1"><b class="block text-body-lg">${esc(name)}</b><span class="mt-1 flex flex-wrap items-center gap-1 text-caption text-fg-muted">${pre}</span></span><span class="shrink-0 text-right text-caption text-fg-muted">${cnt}${extra}</span></button>`;
+    body=`<section class="${PANEL}">${PanelHead('What does it route?')}
+    <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Type">${kc('deposit','wallet','Deposits','Money coming in: cards, bank, wallets.')}${kc('withdrawal','send','Withdrawals','Money going out to clients: payouts.')}</div>
+    <p class="mt-2 text-caption text-fg-muted">3-D Secure and fallback rules are edited on their own tabs in Routing.</p>
+    ${SectionLabel('Which group should it join?','mt-6')}
+    <p class="mb-3 text-caption text-fg-muted">Groups run top to bottom. A group’s <b class="font-medium text-fg-secondary">Only if</b> is checked first, so your rule only sees payments that pass it. Groups are edited on the Routing board.</p>
+    <div class="grid gap-2" role="radiogroup" aria-label="Group">${gs.map(g=>gr(g.id,g.name,'Only if '+(g.pre.length?g.pre.map(ConditionChip).join(''):ConditionChip(['','','All payments'])),`${g.rules.length} rule${g.rules.length===1?'':'s'}`,g.id==='cards'?`<span class="mt-1 block">${StatusBadge('neutral','Most used')}</span>`:'')).join('')}
+    ${gr('__new','New group','Created at the bottom, above the last group. Add its Only if later on the board.','')}
+    ${wz.group==='__new'?`<div class="ml-8">${Label('Group name','wzgn')}${Input({id:'wzgn',value:wz.newName,placeholder:'e.g. Weekend promotions'})}</div>`:''}</div>
+    <div class="${row}">${Button({variant:'ghost',href:'#routing',icon:'back'},'Cancel')}${Button({variant:'primary','data-wz':2,iconRight:'arrow',...(wz.group==='__new'&&!wz.newName.trim()?{disabled:true}:{})},'Continue')}</div></section>`}
   else if(s===2){const n=wzCount(),inc=wz.conds.some(c=>!c.v.length||!String(c.v[0]).trim());
-    const crow=(c,i)=>{const F=WF[c.f];const used=[...wz.conds.map(x=>x.f),GRP[wz.group]?.f];
-      const fsel=`<select class="${FIELD} min-w-0 w-full" data-wcf="${i}" aria-label="Field">${Object.keys(WF).map(k=>`<option ${k===c.f?'selected':''} ${k!==c.f&&used.includes(k)?'disabled':''}>${k}</option>`).join('')}</select>`;
+    const crow=(c,i)=>{const F=WFK()[c.f];const used=[...wz.conds.map(x=>x.f),GRP[wz.group]?.f];
+      const fsel=`<select class="${FIELD} min-w-0 w-full" data-wcf="${i}" aria-label="Field">${Object.keys(WFK()).map(k=>`<option ${k===c.f?'selected':''} ${k!==c.f&&used.includes(k)?'disabled':''}>${k}</option>`).join('')}</select>`;
       const osel=`<select class="${FIELD} min-w-0 w-full" data-wco="${i}" aria-label="Operator">${F.ops.map(o=>`<option ${o===c.op?'selected':''}>${o}</option>`).join('')}</select>`;
       const rest=F.input?[]:Object.keys(F.w).filter(v=>!c.v.includes(v));
-      const box=F.input?`<label class="flex min-h-10 items-center gap-1 rounded-md border border-line-control bg-surface-raised px-3 shadow-xs max-sm:col-span-2"><span class="text-fg-muted">€</span><input class="h-9 min-w-0 flex-1 bg-transparent text-body outline-none" inputmode="decimal" placeholder="${F.ph}" value="${esc(c.v[0]||'')}" data-wcin="${i}" aria-label="Amount"></label>`
+      const box=F.input?`<label class="flex min-h-10 items-center gap-1 rounded-md border border-line-control bg-surface-raised px-3 shadow-xs max-sm:col-span-2">${F.unit?'':'<span class="text-fg-muted">€</span>'}<input class="h-9 min-w-0 flex-1 bg-transparent text-body outline-none" inputmode="decimal" placeholder="${F.ph}" value="${esc(c.v[0]||'')}" data-wcin="${i}" aria-label="${c.f}">${F.unit?`<span class="text-fg-muted">${F.unit}</span>`:''}</label>`
         :`<div class="flex min-h-10 flex-wrap items-center gap-1 rounded-md border ${c.v.length?'border-line-control':'border-warning'} bg-surface-raised px-2 py-1 shadow-xs max-sm:col-span-2">${c.v.map(x=>`<span class="inline-flex h-6 items-center gap-1 rounded-xs bg-surface-sunken pl-2 pr-1 text-caption">${esc(x)}<button type="button" class="grid size-4 place-items-center rounded-xs text-fg-muted hover:bg-surface-muted hover:text-fg" data-wcx="${i}|${esc(x)}" aria-label="Remove ${esc(x)}">${ic('x',11)}</button></span>`).join('')}${rest.length?`<select class="h-7 min-w-0 rounded-xs bg-transparent pl-1 text-caption text-fg-muted hover:text-fg" data-wcadd="${i}" aria-label="Add a value"><option value="" selected>${c.v.length?'Add…':'Pick a value'}</option>${rest.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:''}</div>`;
       return `<div class="mb-2 grid grid-cols-2 items-center gap-2 sm:grid-cols-[11rem_6rem_minmax(0,1fr)_2.5rem]">${fsel}${osel}${box}<button type="button" class="${btn('ghost','icon')}" data-wcdel="${i}" aria-label="Remove condition">${ic('trash',14)}</button></div>`};
     body=`<section class="${PANEL}">${PanelHead('Which payments should it catch?')}
@@ -403,32 +424,44 @@ function pgNew(){
     ${SectionLabel('Conditions · all must match','mt-6')}
     ${(g=>g&&g.pre.length?`<div class="mb-2 grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_2.5rem]" title="Set by the group"><div class="flex min-h-10 flex-wrap items-center gap-2 rounded-md bg-surface-sunken px-3 text-caption text-fg-secondary max-sm:col-span-2">${ic('lock',14)}<span class="text-fg-muted">From ${esc(g.name)}</span>${g.pre.map(ConditionChip).join('')}</div><span></span></div>`:'')(wzGroup())}
     ${wz.conds.map(crow).join('')}
-    ${Object.keys(WF).some(k=>k!==GRP[wz.group]?.f&&!wz.conds.some(c=>c.f===k))?Button({variant:'ghost',size:'sm',icon:'plus','data-wcnew':true},'Add condition'):''}
-    ${SectionLabel('Last 7 days','mt-6')}<p class="text-body" id="wzEst">${inc?'<span class="text-warning-fg">Pick a value for every condition to see what it catches.</span>':!wz.conds.length?`No conditions of its own yet, so it catches <b class="font-medium">${fmtN(n)} payments</b> a week: everything in ${esc(wzGroup()?.name||'the group')}. Add one to narrow it.`:`These conditions caught <b class="font-medium">${fmtN(n)} payments</b> in the last 7 days, ${eurM(n*251)}.`}</p>
+    ${Object.keys(WFK()).some(k=>k!==GRP[wz.group]?.f&&!wz.conds.some(c=>c.f===k))?Button({variant:'ghost',size:'sm',icon:'plus','data-wcnew':true},'Add condition'):''}
+    ${SectionLabel('Last 7 days','mt-6')}<p class="text-body" id="wzEst">${inc?'<span class="text-warning-fg">Pick a value for every condition to see what it catches.</span>':!wz.conds.length?`No conditions of its own yet, so it catches <b class="font-medium">${fmtN(n)} payments</b> a week: everything in ${esc(wzGroup()?.name||'the group')}. Add one to narrow it.`:`These conditions caught <b class="font-medium">${fmtN(n)} ${wz.kind==='withdrawal'?'payouts':'payments'}</b> in the last 7 days, ${eurM(n*251)}.`}</p>
     <div class="${row}">${Button({variant:'ghost',icon:'back','data-wz':1},'Back')}${Button({variant:'primary','data-wz':3,iconRight:'arrow',...(inc?{disabled:true}:{})},'Continue')}</div></section>`}
+  else if(s===3&&wz.kind==='withdrawal')body=`<section class="${PANEL}">${PanelHead('What should happen to these payouts?')}
+    <div class="grid gap-3 md:grid-cols-2">${[['route','route','Send to providers','Pay out through these providers, in order.'],['hold','shield','Hold for approvers','Wait in Approvals until people release it.']].map(([k,i,t,d])=>`<button type="button" aria-pressed="${wz.wact===k}" data-wact="${k}" class="relative min-h-24 rounded-md bg-surface-raised p-4 text-left shadow-raised ring-inset hover:ring-1 hover:ring-line-strong aria-pressed:ring-2 aria-pressed:ring-fg">${ic(i,16)}<b class="mt-2 block text-body-lg">${t}</b><span class="text-caption text-fg-muted">${d}</span></button>`).join('')}</div>
+    ${wz.wact==='hold'?`${SectionLabel('Who releases it','mt-6')}<div class="grid gap-4 sm:grid-cols-3">
+      <div>${Label('How many people','whn')}<select id="whn" class="${FIELD} w-full" data-wh="n"><option value="1" ${wz.hold.n===1?'selected':''}>One person</option><option value="2" ${wz.hold.n===2?'selected':''}>Two different people</option></select></div>
+      <div>${Label('Who','whw')}<select id="whw" class="${FIELD} w-full" data-wh="who">${['Payments ops','Payments ops or Admin','Finance','Admin'].map(o=>`<option ${o===wz.hold.who?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div>${Label('Time limit','whl')}<select id="whl" class="${FIELD} w-full" data-wh="lim">${['2 h','8 h','24 h','48 h'].map(o=>`<option ${o===wz.hold.lim?'selected':''}>${o}</option>`).join('')}</select></div></div>
+      ${Hint('If nobody acts in time, the payout is declined and the client is told. Requests show up in Approvals.')}`
+    :`${SectionLabel('Order · first tried first','mt-6')}
+    ${wz.prov.map((k,i)=>`<div class="mb-3 flex min-h-16 items-center gap-3 rounded-lg bg-surface-raised px-4 py-3 shadow-raised"><span class="w-5 text-center font-mono text-micro text-fg-muted">${i+1}</span>${ProviderLogo(k)}<div class="min-w-0"><b class="text-body-lg">${PV[k].n}</b><div class="text-caption text-fg-muted">${PV[k].auth} approved today</div></div><span class="ml-auto flex items-center gap-1"><span class="mr-2">${StatusBadge(i?'neutral':'positive',i?'Fallback':'First')}</span><button type="button" class="${btn('ghost','icon-sm')}" data-wpm="${i}|-1" ${i?'':'disabled'} aria-label="Move up">${ic('up',14)}</button><button type="button" class="${btn('ghost','icon-sm')}" data-wpm="${i}|1" ${i<wz.prov.length-1?'':'disabled'} aria-label="Move down">${ic('down',14)}</button><button type="button" class="${btn('ghost','icon-sm')}" data-wpx="${i}" ${wz.prov.length>1?'':'disabled'} aria-label="Remove ${PV[k].n}">${ic('x',14)}</button></span></div>`).join('')}
+    ${wzProvs().some(k=>!wz.prov.includes(k))?`<label class="relative mb-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-control text-body text-fg-muted hover:text-fg">${ic('plus',14)}Add a provider<select class="absolute inset-0 cursor-pointer opacity-0" data-wpadd aria-label="Add a provider"><option value="" selected>Add a provider</option>${wzProvs().filter(k=>!wz.prov.includes(k)).map(k=>`<option value="${k}">${PV[k].n}</option>`).join('')}</select></label>`:''}
+    ${Checkbox({checked:true,label:'Send money back the way it came in',hint:'Closed loop: card payouts go to the card that deposited. Required for most licences.'})}`}
+    <div class="${row}">${Button({variant:'ghost',icon:'back','data-wz':2},'Back')}${Button({variant:'primary','data-wz':4,iconRight:'arrow'},'Continue')}</div></section>`;
   else if(s===3)body=`<section class="${PANEL}">${PanelHead('Where should they go?')}
     <div class="grid gap-3 md:grid-cols-3">${[['priority','route','Priority','Try one provider, cascade to the next on a soft decline.'],['split','sliders','Split','Share volume between providers to compare or spread load.'],['cost','wallet','Cheapest','Lowest fee among providers above an approval floor.']].map(([k,i,t,d])=>`<button type="button" aria-pressed="${wz.strat===k}" data-strat="${k}" class="relative min-h-28 rounded-md bg-surface-muted p-3 text-left ring-1 ring-inset ring-line aria-pressed:bg-surface-raised aria-pressed:shadow-floating aria-pressed:ring-2 aria-pressed:ring-fg"><span class="absolute right-3 top-3 size-4 rounded-full border border-line-control ${wz.strat===k?'border-4 border-fg':''}"></span>${ic(i,18)}<b class="mb-1 mt-3 block text-body-lg">${t}</b><span class="text-caption text-fg-muted">${d}</span></button>`).join('')}</div>
     ${SectionLabel(wz.strat==='split'?'Share of volume':wz.strat==='cost'?'Candidates':'Order · first tried first','mt-6')}
     ${wz.prov.map((k,i)=>`<div class="mb-3 flex min-h-16 items-center gap-3 rounded-lg bg-surface-raised px-4 py-3 shadow-raised"><span class="w-5 text-center font-mono text-micro text-fg-muted">${i+1}</span>${ProviderLogo(k)}<div class="min-w-0"><b class="text-body-lg">${PV[k].n}</b><div class="text-caption text-fg-muted">${PV[k].auth} approved today</div></div><span class="ml-auto flex items-center gap-1">${wz.strat==='split'?`<input type="range" class="mr-1 w-28 accent-fg" min="0" max="100" step="5" value="${wz.share[i]??0}" data-wps="${i}" aria-label="Share for ${PV[k].n}"><span class="mr-2 w-9 text-right font-mono text-micro" data-wpsl="${i}">${wz.share[i]??0}%</span>`:`<span class="mr-2">${StatusBadge(i?'neutral':'positive',wz.strat==='cost'?(i?'Candidate':'Cheapest now'):i?'Cascade':'First')}</span>`}<button type="button" class="${btn('ghost','icon-sm')}" data-wpm="${i}|-1" ${i?'':'disabled'} aria-label="Move up">${ic('up',14)}</button><button type="button" class="${btn('ghost','icon-sm')}" data-wpm="${i}|1" ${i<wz.prov.length-1?'':'disabled'} aria-label="Move down">${ic('down',14)}</button><button type="button" class="${btn('ghost','icon-sm')}" data-wpx="${i}" ${wz.prov.length>1?'':'disabled'} aria-label="Remove ${PV[k].n}">${ic('x',14)}</button></span></div>`).join('')}
     ${wz.strat==='split'&&wz.share.reduce((a,b)=>a+b,0)!==100?`<p class="mb-3 text-caption text-warning-fg" id="wzShareNote">Shares add up to ${wz.share.reduce((a,b)=>a+b,0)}%. Make them 100% to continue.</p>`:'<p class="hidden" id="wzShareNote"></p>'}
-    ${WZ_PROV.some(k=>!wz.prov.includes(k))?`<label class="relative mb-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-control text-body text-fg-muted hover:text-fg">${ic('plus',14)}Add a provider<select class="absolute inset-0 cursor-pointer opacity-0" data-wpadd aria-label="Add a provider"><option value="" selected>Add a provider</option>${WZ_PROV.filter(k=>!wz.prov.includes(k)).map(k=>`<option value="${k}">${PV[k].n} · ${PV[k].auth} approved</option>`).join('')}</select></label>`:''}
+    ${wzProvs().some(k=>!wz.prov.includes(k))?`<label class="relative mb-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-control text-body text-fg-muted hover:text-fg">${ic('plus',14)}Add a provider<select class="absolute inset-0 cursor-pointer opacity-0" data-wpadd aria-label="Add a provider"><option value="" selected>Add a provider</option>${wzProvs().filter(k=>!wz.prov.includes(k)).map(k=>`<option value="${k}">${PV[k].n} · ${PV[k].auth} approved</option>`).join('')}</select></label>`:''}
     ${Checkbox({checked:true,label:'Retry soft declines on the next provider',hint:'Once, with a new idempotency key. Hard declines stop.'})}
     ${Checkbox({checked:true,label:'Skip a provider below 75% approval',hint:'Measured over 15 minutes, once it has 50 payments.'})}
     <div class="${row}">${Button({variant:'ghost',icon:'back','data-wz':2},'Back')}${Button({variant:'primary','data-wz':4,iconRight:'arrow',...(wz.strat==='split'&&wz.share.reduce((a,b)=>a+b,0)!==100?{disabled:true}:{})},'Continue')}</div></section>`;
   else body=`<section class="${PANEL}">${PanelHead('Check and publish')}
     ${Banner({icon:'flask',title:'Replay passed',body:`The last 7 days’ ${fmtN(wzCount())} matching payments, run through the new route. Nothing was charged.`})}
-    ${DataList([['Name',esc(wz.name)],['Group',esc(wzGroup()?.name||'—')],['Matches',esc(wzMatch())],['Route',chain(wz.prov)+(wz.strat==='split'?`<div class="mt-1 text-caption text-fg-muted">Split ${wz.share.join(' / ')}</div>`:wz.strat==='cost'?'<div class="mt-1 text-caption text-fg-muted">Cheapest above 85% approval</div>':'')],['On failure','Retry once on a soft decline, stop on hard'],['Approval','Jonas Becker approves before it goes live']],{left:true})}
+    ${DataList([['Name',esc(wz.name)],['Type',wz.kind==='withdrawal'?'Withdrawals':'Deposits'],['Group',esc(wzGroup()?.name||'—')],['Matches',esc(wzMatch())],[wz.kind==='withdrawal'&&wz.wact==='hold'?'Then':'Route',wz.kind==='withdrawal'&&wz.wact==='hold'?esc(wzActTxt()):chain(wz.prov)+(wz.kind==='withdrawal'?'':wz.strat==='split'?`<div class="mt-1 text-caption text-fg-muted">Split ${wz.share.join(' / ')}</div>`:wz.strat==='cost'?'<div class="mt-1 text-caption text-fg-muted">Cheapest above 85% approval</div>':'')],...(wz.kind==='withdrawal'?[]:[['On failure','Retry once on a soft decline, stop on hard']]),['Approval','Jonas Becker approves before it goes live']],{left:true})}
     ${(g=>g?`${SectionLabel('Where it sits','mt-6')}<select class="${FIELD} mb-3 w-full" data-wzpos aria-label="Position in ${esc(g.name)}"><option value="0" ${wz.pos===0?'selected':''}>Top of ${esc(g.name)} · checked before its other rules</option>${g.rules.map((r,i)=>`<option value="${i+1}" ${wz.pos===i+1?'selected':''}>After “${esc(r.name)}”${i===g.rules.length-1?' · bottom':''}</option>`).join('')}</select>
     <div class="mb-4 rounded-md bg-surface-panel p-2 ring-1 ring-inset ring-line"><div class="px-2 pb-1 pt-1 text-caption text-fg-muted">${esc(g.name)} after approval</div>${(()=>{const l=g.rules.map(r=>({n:r.name}));l.splice(wz.pos,0,{n:wz.name||'New rule',me:1});return l.map((r,i)=>`<div class="flex h-9 items-center gap-3 rounded-sm px-2 text-caption ${r.me?'bg-accent-subtle font-medium text-fg ring-1 ring-inset ring-accent':'text-fg-secondary'}"><span class="w-5 font-mono text-micro text-fg-muted">${i+1}</span><span class="flex-1 truncate">${esc(r.n)}</span>${r.me?StatusBadge('pending','New'):''}</div>`).join('')})()}</div>`:'')(wzGroup())}
     ${Checkbox({checked:true,label:'Turn it on after approval',hint:'First match will be Sat 28 Nov, 00:00 UTC.'})}
     <div class="${row}">${Button({variant:'ghost',icon:'back','data-wz':3},'Back')}${Button({variant:'primary',icon:'check','data-publish':true,...(wz.name.trim()?{}:{disabled:true})},'Send for approval')}</div></section>`;
   const meter=(l,v,w,now)=>`<div class="mb-1 mt-3 flex justify-between text-caption"><span>${l}</span><span class="font-mono text-micro">${v}</span></div><div class="h-1.5 overflow-hidden rounded-xs bg-surface-sunken"><i class="block h-full rounded-xs ${now?'bg-fg-muted':'bg-highlight'}" style="width:${w}%"></i></div>`;
-  const right=s===4?`<section class="${PANEL}">${PanelHead('Replay',{extra:StatusBadge('positive','Passed')})}<p class="mb-3 text-caption text-fg-muted">${fmtN(wzCount())} payments · last 7 days · dry run</p>
+  const right=s===4&&wz.kind==='withdrawal'?`<section class="${PANEL}">${PanelHead('Dry run',{extra:StatusBadge('positive','Passed')})}<p class="mb-3 text-caption text-fg-muted">Last 7 days of payouts, run through the draft</p>${DataList([['Payouts matched',fmtN(wzCount())],[wz.wact==='hold'?'Would wait for approvers':'Would go to '+PV[wz.prov[0]].n,fmtN(wzCount())],['Median payout',wz.conds.some(c=>c.f==='Amount')?'€7,400':'€420'],...(wz.wact==='hold'?[['Approver load','~'+Math.max(1,Math.round(wzCount()/7))+' a day']]:[])])}</section>`:s===4?`<section class="${PANEL}">${PanelHead('Replay',{extra:StatusBadge('positive','Passed')})}<p class="mb-3 text-caption text-fg-muted">${fmtN(wzCount())} payments · last 7 days · dry run</p>
     ${DataList([['Approved today’s way','89.6%'],['Approved with new route','<b class="font-medium">93.8%</b>'],['Extra approvals','+202'],['Extra volume','+€48,900'],['Fee change','+€0.03 / payment']])}
     <div class="mt-4">${meter('Checkout.com first','93.8%',(93.8-80)*5)}${meter('Adyen first (now)','89.6%',(89.6-80)*5,1)}</div></section>`
-    :`${sum}<section class="${PANEL}">${PanelHead('Start from a template')}<p class="mb-3 text-caption text-fg-muted">Common routes for brokers. Each opens here as a draft.</p>${['Local cards to local acquirer','Cascade on soft declines','70 / 30 cost test','Large withdrawals need two people'].map((t,i)=>Button({size:'sm',cls:'mb-2 w-full justify-between',iconRight:'arrow','data-wt':i},t)).join('')}</section>`;
+    :`${sum}<section class="${PANEL}">${PanelHead('Start from a template')}<p class="mb-3 text-caption text-fg-muted">${wz.kind==='withdrawal'?'Common payout rules for brokers.':'Common routes for brokers.'} Each opens here as a draft.</p>${(wz.kind==='withdrawal'?WZ_TW.map(t=>t.name):['Local cards to local acquirer','Cascade on soft declines','70 / 30 cost test','Large withdrawals need two people']).map((t,i)=>Button({size:'sm',cls:'mb-2 w-full justify-between',iconRight:'arrow','data-wt':i},t)).join('')}</section>`;
   return `${PageHeader({crumbs:['<a class="hover:text-fg" href="#routing">Routing</a>','New'],title:'New rule',sub:`Draft · saved 11:0${s+1}`,actions:`${Button({variant:'ghost',href:'#routing'},'Cancel')}${Button({'data-toast':'Draft saved|Find it under Routing → Drafts.'},'Save draft')}`})}
-  <div class="mb-4 flex items-center gap-3 text-body">${st(1,'Group')}${ln(s>1)}${st(2,'Match')}${ln(s>2)}${st(3,'Route')}${ln(s>3)}${st(4,'Review')}</div>
+  <div class="mb-4 flex items-center gap-3 text-body">${st(1,'Group')}${ln(s>1)}${st(2,'Match')}${ln(s>2)}${st(3,wz.kind==='withdrawal'?'Action':'Route')}${ln(s>3)}${st(4,'Review')}</div>
   <div class="grid grid-cols-12 gap-4"><div class="col-span-12 xl:col-span-8">${body}</div><div class="col-span-12 grid content-start gap-4 xl:col-span-4">${right}</div></div>`;
 }
 
@@ -575,34 +608,40 @@ window.mSet=o=>{if(o.side)mSide=o.side;if(o.sel)mSel=o.sel;if(o.tog){const m=MET
 window.wzSet=o=>{if(o.step){const n=document.getElementById('rn');if(n)wz.name=n.value;wz.step=o.step}if(o.strat){wz.strat=o.strat;if(o.strat==='split'&&wz.share.length!==wz.prov.length)wzShares()}rerender()};
 /* guided rule: every control edits wz, then re-renders */
 const wzOn=()=>location.hash==='#rule-new';
-window.wzPublish=()=>{const g=wzGroup();const nm=wz.name.trim()||'New rule';
+window.wzPublish=()=>{const nm=wz.name.trim()||'New rule';
   modal(`Send “${esc(nm)}” for approval?`,`Jonas Becker approves rule changes in Live. Once he does, it goes ${esc(wzPosTxt().replace(/^Top of/,'to the top of').replace(/^Bottom of/,'to the bottom of'))} and starts routing.`,'Send for approval',()=>{
-    const pre=wz.conds.filter(c=>c.v.length).map(c=>[c.f,c.v.length>1?(c.op==='is'?'is in':'is not in'):c.op,WF[c.f].input?'€'+c.v[0]:c.v.join(', ')]);
+    const pre=wz.conds.filter(c=>c.v.length).map(c=>[c.f,c.v.length>1?(c.op==='is'?'is in':'is not in'):c.op,WFK()[c.f].input?(WFK()[c.f].unit?c.v[0]+' '+WFK()[c.f].unit:'€'+fmtN(parseFloat(String(c.v[0]).replace(/[^0-9.]/g,''))||0)):c.v.join(', ')]);
     const S=wz.strat==='split'?'Split':wz.strat==='cost'?'Cheapest':'Priority';
-    rtInsert(wz.group,wz.pos,{id:'new-'+Date.now().toString(36),name:nm,c:pre,a:{t:'route',s:S,r:wz.prov.map((k,i)=>[k,null,wz.strat==='split'?wz.share[i]:undefined])},v:'—',off:1,pend:1});
+    const gid=wz.group==='__new'?rtAddGroup(wz.kind,wz.newName.trim()):wz.group;
+    if(wz.kind==='withdrawal'&&wz.wact==='hold'){rtInsert(gid,wz.pos,{id:'new-'+Date.now().toString(36),name:nm,c:pre,a:{t:'hold',label:wz.hold.n===2?'Two approvers':'One approver'},v:'—',off:1,pend:1},'withdrawal')}else
+    rtInsert(gid,wz.pos,{id:'new-'+Date.now().toString(36),name:nm,c:pre,a:{t:'route',s:S,r:wz.prov.map((k,i)=>[k,null,wz.strat==='split'?wz.share[i]:undefined])},v:'—',off:1,pend:1},wz.kind);
     location.hash='#routing';setTimeout(()=>toast('Sent for approval',`“${nm}” is on the board, off until Jonas approves.`,false),80)},
     `${Checkbox({checked:true,label:'Notify me when it goes live',cls:'mt-4'})}${Checkbox({label:'Run a live test with €1 first'})}`)};
 document.addEventListener('change',e=>{if(!wzOn())return;const t=e.target,d=t.dataset;
   if(d.wzpos!==undefined){wz.pos=+t.value;rerender();return}
-  if(d.wcf!==undefined){const c=wz.conds[+d.wcf];c.f=t.value;c.op=WF[c.f].ops[0];c.v=[];rerender();return}
+  if(d.wh){wz.hold[d.wh]=d.wh==='n'?+t.value:t.value;rerender();return}
+  if(d.wcf!==undefined){const c=wz.conds[+d.wcf];c.f=t.value;c.op=WFK()[c.f].ops[0];c.v=[];rerender();return}
   if(d.wco!==undefined){wz.conds[+d.wco].op=t.value;rerender();return}
   if(d.wcadd!==undefined&&t.value){wz.conds[+d.wcadd].v.push(t.value);rerender();return}
   if(d.wcin!==undefined){wz.conds[+d.wcin].v=[t.value.trim()];rerender();return}
   if(d.wpadd!==undefined&&t.value){wz.prov.push(t.value);wzShares();rerender();return}});
 document.addEventListener('input',e=>{if(!wzOn())return;const t=e.target,d=t.dataset;
+  if(t.id==='wzgn'){wz.newName=t.value;const go=document.querySelector('[data-wz="2"]');if(go)go.disabled=!t.value.trim();return}
   if(t.id==='rn'){wz.name=t.value;const s=document.getElementById('wzSum');if(s)s.outerHTML=wzSum();return}
   if(d.wps!==undefined){const i=+d.wps,v=+t.value;wz.share[i]=v;if(wz.prov.length===2)wz.share[1-i]=100-v;
     document.querySelectorAll('[data-wps]').forEach(r=>{r.value=wz.share[+r.dataset.wps]});document.querySelectorAll('[data-wpsl]').forEach(l=>{l.textContent=wz.share[+l.dataset.wpsl]+'%'});
     const tot=wz.share.reduce((a,b)=>a+b,0),note=document.getElementById('wzShareNote'),go=document.querySelector('[data-wz="4"]');
     if(note){note.className=tot===100?'hidden':'mb-3 text-caption text-warning-fg';note.textContent=`Shares add up to ${tot}%. Make them 100% to continue.`}if(go)go.disabled=tot!==100}});
-document.addEventListener('click',e=>{if(!wzOn())return;const t=e.target.closest('[data-wcx],[data-wcdel],[data-wcnew],[data-wpm],[data-wpx],[data-wt],[data-wzg]');if(!t)return;const d=t.dataset;
-  if(d.wzg){wz.group=d.wzg;wz.pos=0;const f=GRP[wz.group]?.f;wz.conds=wz.conds.filter(c=>c.f!==f);rerender();return}
+document.addEventListener('click',e=>{if(!wzOn())return;const t=e.target.closest('[data-wcx],[data-wcdel],[data-wcnew],[data-wpm],[data-wpx],[data-wt],[data-wzg],[data-wzk],[data-wact]');if(!t)return;const d=t.dataset;
+  if(d.wzk){if(d.wzk!==wz.kind){wzKind(d.wzk);rerender()}return}
+  if(d.wact){wz.wact=d.wact;rerender();return}
+  if(d.wzg){if(d.wzg==='__new'&&wz.group!=='__new'){wz.group='__new';rerender();setTimeout(()=>document.getElementById('wzgn')?.focus(),30);return}wz.group=d.wzg;wz.pos=0;const f=GRP[wz.group]?.f;wz.conds=wz.conds.filter(c=>c.f!==f);rerender();return}
   if(d.wcx){const [i,v]=d.wcx.split('|');const c=wz.conds[+i];c.v=c.v.filter(x=>x!==v);rerender();return}
   if(d.wcdel!==undefined){wz.conds.splice(+d.wcdel,1);rerender();return}
-  if(d.wcnew!==undefined){const f=Object.keys(WF).find(k=>k!==GRP[wz.group]?.f&&!wz.conds.some(c=>c.f===k));if(!f)return;wz.conds.push({f,op:WF[f].ops[0],v:[]});rerender();setTimeout(()=>document.querySelector(`[data-wcadd="${wz.conds.length-1}"],[data-wcin="${wz.conds.length-1}"]`)?.focus(),30);return}
+  if(d.wcnew!==undefined){const f=Object.keys(WFK()).find(k=>k!==GRP[wz.group]?.f&&!wz.conds.some(c=>c.f===k));if(!f)return;wz.conds.push({f,op:WFK()[f].ops[0],v:[]});rerender();setTimeout(()=>document.querySelector(`[data-wcadd="${wz.conds.length-1}"],[data-wcin="${wz.conds.length-1}"]`)?.focus(),30);return}
   if(d.wpm){const [i,dir]=d.wpm.split('|').map(Number);const j=i+dir;[wz.prov[i],wz.prov[j]]=[wz.prov[j],wz.prov[i]];[wz.share[i],wz.share[j]]=[wz.share[j],wz.share[i]];rerender();return}
   if(d.wpx!==undefined){wz.prov.splice(+d.wpx,1);wz.share.splice(+d.wpx,1);if(wz.strat==='split')wzShares();rerender();return}
-  if(d.wt!==undefined){const i=+d.wt;if(i===3){location.hash='#settings-approvals';toast('Approval rules live in Settings','Two-person approval for large withdrawals is set up there.',false);return}
+  if(d.wt!==undefined){const i=+d.wt;if(wz.kind==='withdrawal'){const T=WZ_TW[i];Object.assign(wz,{step:2,group:T.group,pos:0,name:T.name,conds:T.conds.map(c=>({...c,v:[...c.v]})),wact:T.wact});if(T.hold)wz.hold={...T.hold};if(T.prov)wz.prov=[...T.prov];rerender();toast('Template applied',`“${T.name}” is a draft. Change anything before you continue.`,false);return}if(i===3){location.hash='#settings-approvals';toast('Approval rules live in Settings','Two-person approval for large withdrawals is set up there.',false);return}
     const T=WZ_T[i];Object.assign(wz,{step:2,group:T.group,pos:0,name:T.name,conds:T.conds.map(c=>({...c,v:[...c.v]})),strat:T.strat,prov:[...T.prov]});if(T.share)wz.share=[...T.share];else wzShares();rerender();toast('Template applied',`“${T.name}” is a draft. Change anything before you continue.`,false)}});
 
 /* ---------- router ---------- */
