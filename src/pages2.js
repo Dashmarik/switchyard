@@ -10,7 +10,7 @@ const eurM=v=>v>=1e6?'€'+(v/1e6).toFixed(2)+'M':v>=1e4?'€'+(v/1e3).toFixed(1
 window.eur=eur;window.eurM=eurM;
 
 /* ---------- toasts: stack of up to 3, with progress and actions ---------- */
-document.body.insertAdjacentHTML('beforeend',`<div id="toasts" class="pointer-events-none fixed bottom-6 right-6 z-50 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col-reverse gap-2" aria-live="polite"></div>`);
+document.body.insertAdjacentHTML('beforeend',`<div id="toasts" class="pointer-events-none fixed bottom-6 right-6 z-50 flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col-reverse gap-2" aria-live="polite"></div>`);
 let tid=0;
 const TT={ok:['check','bg-notice-subtle text-notice-fg'],info:['info','bg-surface-sunken text-fg-secondary'],warn:['alert','bg-warning-subtle text-warning-fg'],err:['x','bg-danger-subtle text-danger-fg'],work:['refresh','bg-surface-sunken text-fg-secondary'],dl:['dl','bg-notice-subtle text-notice-fg']};
 /* toastX({ title, body, tone: ok|info|warn|err|work|dl, actions, progress 0–1, sticky }) → id */

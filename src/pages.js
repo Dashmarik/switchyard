@@ -539,7 +539,7 @@ function route(){
   else if(h==='methods')html=pgMethods();
   else if(h==='approvals')html=pgApprovals();
   else if(h==='settings')html=window.pgSettings();
-  else if(h==='invoices'){html=pgInvoices();window.invReminder()}
+  else if(h==='invoices'){html=pgInvoices()}
   else if(h.startsWith('invoice-'))html=pgInvoices(h.slice(8));
   else if(h==='inbox')html=pgInbox();
   else if(h.startsWith('settings-'))html=window.pgSettings(h.slice(9));
