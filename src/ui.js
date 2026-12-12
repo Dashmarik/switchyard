@@ -105,7 +105,7 @@ document.addEventListener('click',e=>{
   if(d.ap){window.apSet(d.ap);return}
   if(d.toast){const [a,b]=d.toast.split('|');toast(a,b);return}
   if(d.shift!==undefined){shift();return}
-  if(d.publish!==undefined){modal('Send “UK cards — weekend” for approval?','Jonas Becker approves rule changes in Live. Once he does, it sits above rule 1 and catches its first payment on Saturday at 00:00.','Send for approval',()=>{location.hash='#routing';setTimeout(()=>toast('Sent for approval','“UK cards — weekend” goes live when Jonas approves.'),60)},`${Checkbox({checked:true,label:'Notify me when it goes live',cls:'mt-4'})}${Checkbox({label:'Run a live test with €1 first'})}`);return}
+  if(d.publish!==undefined){window.wzPublish();return}
 });
 $('#modOk').addEventListener('click',()=>{const f=modOk;closeAll();f&&f()});
 document.addEventListener('keydown',e=>{

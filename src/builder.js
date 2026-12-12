@@ -9,7 +9,7 @@ const ACC={adyen:['EU','UK','US'],checkout:['UK','UK-3DS','High value','VIP MID'
 const R=(p,a,w)=>w==null?[p,a]:[p,a,w];
 const M={
 deposit:[
- {id:'blocks',name:'Blocks',pre:[],note:'Checked first. A match declines before any provider sees the payment.',rules:[
+ {id:'blocks',name:'Blocks',pre:[],note:'A match declines before any provider sees the payment.',rules:[
   {id:'bin-block',name:'Blocked BINs',c:[['BIN','is in','214 BINs']],a:{t:'decline',code:'BIN_BLOCKED'},v:'31'},
   {id:'velocity',name:'Too many attempts',c:[['Attempts by customer','>','5 in 10 min']],a:{t:'decline',code:'VELOCITY'},v:'12'},
   {id:'territory',name:'Restricted territories',c:[['IP country','is in','US, IR, KP +6']],a:{t:'decline',code:'RESTRICTED_TERRITORY'},v:'4'}]},
@@ -33,7 +33,7 @@ deposit:[
  {id:'wallets',name:'Wallets and crypto',pre:[['Method','is in','Skrill, Neteller, USDC']],rules:[
   {id:'ewallet',name:'Skrill and Neteller',c:[['Method','is in','Skrill, Neteller']],a:{t:'route',s:'Priority',r:[R('nuvei','APM')]},v:'318'},
   {id:'crypto',name:'Stablecoins',c:[['Method','is in','USDC, USDT']],a:{t:'route',s:'Priority',r:[R('bvnk','Default')]},v:'212'}]},
- {id:'default',name:'Everything else',pre:[],locked:1,note:'Always last. Catches what nothing above matched.',rules:[
+ {id:'default',name:'Everything else',pre:[],locked:1,note:'Catches what nothing above matched.',rules:[
   {id:'default',name:'Catch-all',c:[],a:{t:'route',s:'Priority',r:[R('nuvei','Default')]},v:'402',locked:1}]},
 ],
 withdrawal:[
@@ -92,27 +92,27 @@ const rtile=(r,c)=>{N++;return `<div class="${RULE_TILE} ${r.off?'hatch shadow-n
   <span class="js-no text-center font-mono text-micro text-fg-muted group-data-[test=hit]:font-medium group-data-[test=hit]:text-highlight-fg group-data-[test=miss]:text-danger-fg">${pad(N)}</span>
   <div class="min-w-0"><b class="block truncate text-body-lg ${r.off?'text-fg-muted':''}">${esc(r.name)}</b><div class="mt-1 flex flex-wrap items-center gap-1">${r.c.length?r.c.map(cchip).join('<span class="text-caption text-fg-muted">and</span>'):ConditionChip(['','','Any payment'])}</div></div>
   <div class="js-zone col-span-2 col-start-3 flex min-h-10 flex-wrap items-center gap-2 rounded-sm border-2 border-dashed border-transparent px-2 py-1 transition data-over:border-accent data-over:bg-accent-subtle md:col-span-1 md:col-start-auto ${r.off?'opacity-60':''}" data-zone="${r.id}" data-dropzone>${act(r)}</div>
-  <div class="min-w-16 text-right max-md:hidden">${r.bad?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
+  <div class="min-w-16 text-right max-md:hidden ${''}">${r.pend?StatusBadge('pending','Awaiting approval'):r.bad?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
   <span class="col-start-4 row-start-1 md:col-start-auto md:row-start-auto">${Switch({checked:!r.off,'data-rtog':r.id,'aria-label':'Rule on',disabled:!!r.locked})}</span>
 </div>`};
 const FlowConnector=()=>`<div class="js-flow flex items-center gap-2 px-10 py-3 text-caption text-fg-muted" aria-hidden="true"><span class="h-px flex-1 bg-line-strong"></span>No match ${ic('down',12)}<span class="h-px flex-1 bg-line-strong"></span></div>`;
 const ctile=(c,i,arr)=>`<section class="js-col rounded-lg bg-surface-panel p-4 ring-1 ring-inset ring-line transition-opacity data-[test=skip]:opacity-40 ${c.off?'opacity-50':''}" data-id="${c.id}" data-cid="${c.id}" ${c.locked?'data-locked':''}>
   <header class="flex flex-wrap items-center gap-3 px-1 pb-3">
-    <span class="${GRIP} ${c.locked?'cursor-default':'cursor-grab hover:bg-surface-sunken hover:text-fg'}" ${c.locked?'':'data-drag="col"'} title="${c.locked?'Always last':'Drag collection'}">${ic(c.locked?'lock':'grip',15)}</span>
-    ${IdChip('C'+(i+1))}<h3 class="text-body-lg">${esc(c.name)}</h3>${Count(c.rules.length)}
+    <span class="${GRIP} ${c.locked?'cursor-default':'cursor-grab hover:bg-surface-sunken hover:text-fg'}" ${c.locked?'':'data-drag="col"'} title="${c.locked?'Always last':'Drag group'}">${ic(c.locked?'lock':'grip',15)}</span>
+    <h3 class="text-body-lg">${esc(c.name)}</h3>${Count(c.rules.length)}${c.id==='blocks'?StatusBadge('neutral','Checked first'):c.locked?StatusBadge('neutral','Always last'):''}
     <span class="flex flex-wrap items-center gap-1 max-md:order-last max-md:w-full"><span class="mr-1 text-caption font-medium text-fg-muted">Only if</span>${c.pre.length?c.pre.map(cchip).join(''):ConditionChip(['','','All payments'])}</span>
     <span class="js-why text-caption font-medium text-danger-fg empty:hidden"></span>
     <button type="button" class="${btn('ghost','icon-sm','ml-auto')}" data-coll="${c.id}" aria-label="${collapsed[c.id]?'Expand':'Collapse'}" aria-expanded="${!collapsed[c.id]}">${ic(collapsed[c.id]?'down':'up',14)}</button></header>
   ${c.note&&!collapsed[c.id]?`<p class="mx-1 mb-2 text-caption text-fg-muted">${esc(c.note)}</p>`:''}
   <div class="js-list flex min-h-2 flex-col gap-3" role="list" ${collapsed[c.id]?'hidden':''}>${c.rules.map(r=>rtile(r,c)).join('')}</div>
   ${collapsed[c.id]?(()=>{N+=c.rules.length;return `<div class="truncate px-2 py-1 text-caption text-fg-muted">${c.rules.length} rules hidden · ${c.rules.map(r=>esc(r.name)).join(' · ')}</div>`})():c.locked?'':`<button type="button" class="mt-1 flex h-9 w-full items-center gap-2 rounded-sm px-3 text-caption text-fg-muted hover:bg-surface-raised hover:text-fg" data-addrule="${c.id}">${ic('plus',13)}Add rule</button>`}
-</section>${i<arr.length-1?FlowConnector():''}`;
+</section>`;
 /* filter: search, provider, state — non-matching tiles hide, collections with no match fold */
 const BF={q:'',prov:'',st:''};
 const ruleState=r=>r.off?'off':r.bad?'attention':r.a.t==='decline'?'declining':r.a.t==='hold'?'hold':'healthy';
 const bfMatch=r=>{const q=BF.q.trim().toLowerCase();if(q&&!(r.name+' '+r.c.map(c=>c.join(' ')).join(' ')).toLowerCase().includes(q))return false;if(BF.prov&&!(r.a.r||[]).some(h=>h[0]===BF.prov))return false;if(BF.st&&ruleState(r)!==BF.st)return false;return true};
 const bfOn=()=>BF.q||BF.prov||BF.st;
-function board(){N=0;const html=`<div id="cols" class="flex flex-col">${M[tab].map(ctile).join('')}</div>`;if(!bfOn())return html;
+function board(){N=0;const html=`<div id="cols" class="flex flex-col gap-4">${M[tab].map(ctile).join('')}</div>`;if(!bfOn())return html;
   const n=M[tab].reduce((a,c)=>a+c.rules.filter(bfMatch).length,0);
   return `<div class="mb-3 flex items-center gap-2 text-caption text-fg-muted">${ic('filter',16,1,16)}${n} of ${ccount()} rules match<button type="button" class="ml-1 font-medium text-fg-secondary hover:text-fg" data-bf-clear>Clear</button></div>`+(n?html:EmptyState({icon:ic('route',20),title:'No rules match',body:'Try another provider or state, or clear the search.',min:'min-h-60'}))}
 const bfApply=()=>{if(!bfOn())return;document.querySelectorAll('#board .js-rule').forEach(el=>{const f=findRule(el.dataset.id);if(f&&!bfMatch(f.r))el.hidden=true});document.querySelectorAll('#board .js-col').forEach(c=>{if(![...c.querySelectorAll('.js-rule')].some(x=>!x.hidden)){c.hidden=true;const n=c.nextElementSibling;if(n&&n.classList.contains('js-flow'))n.hidden=true}})};
@@ -132,7 +132,7 @@ function palette(){
   return `${EmptyState({icon:ic('route',20),title:'Select a rule',body:'Its conditions, route and fallbacks open here. Click a tile, or tab to one and press Enter.',min:'min-h-64'})}
   <div class="border-t border-line pt-2"></div>
   ${SectionLabel('How it runs','mt-4')}
-  <ol class="grid list-decimal gap-2 pl-4 text-caption text-fg-secondary"><li>Collections run top to bottom. If a payment fails <b class="font-medium">Only if</b>, the whole collection is skipped.</li><li>Inside, the first rule whose conditions all match wins.</li><li>Its route tries each provider in order. Soft declines move to the next one.</li></ol>
+  <ol class="grid list-decimal gap-2 pl-4 text-caption text-fg-secondary"><li>Groups run top to bottom. If a payment fails a group’s <b class="font-medium">Only if</b>, the whole group is skipped.</li><li>Inside, the first rule whose conditions all match wins.</li><li>Its route tries each provider in order. Soft declines move to the next one.</li></ol>
   ${SectionLabel('Route marks','mt-6')}
   <div class="grid gap-2 text-caption text-fg-secondary">
     <span class="flex items-center gap-2"><i class="size-2 rounded-full border-2 border-fg-muted"></i>Not tried yet<span class="ml-auto w-5 border-t border-dashed border-line-control"></span>Fallback</span>
@@ -155,7 +155,7 @@ function inspector(){
   return `<div class="mb-2 flex items-center justify-between"><span class="text-caption font-medium text-fg-muted">Rule ${pad(allIdx)} · ${esc(c.name)}</span>${XB('data-close-insp','Close panel',15)}</div>
   <input class="w-full rounded-md border border-transparent bg-transparent px-2 py-1 -mx-2 text-heading outline-none hover:border-line focus:border-accent focus:ring-4 focus:ring-accent/20 disabled:text-fg-muted" value="${esc(r.name)}" data-rname ${ro?'disabled':''} aria-label="Rule name">
   <label class="mb-2 mt-2 flex items-center gap-2 text-caption text-fg-muted">${Switch({checked:!r.off,'data-rtog':r.id,disabled:!!ro})}${r.off?'Off · skipped':'On · checked in order'}</label>
-  <div class="${ISEC}">${SectionLabel('Only if · from the collection')}<div class="flex flex-wrap gap-1">${c.pre.length?c.pre.map(cchip).join(''):ConditionChip(['','','All payments'])}</div></div>
+  <div class="${ISEC}">${SectionLabel('Only if · from the group')}<div class="flex flex-wrap gap-1">${c.pre.length?c.pre.map(cchip).join(''):ConditionChip(['','','All payments'])}</div></div>
   <div class="${ISEC}">${SectionLabel('When · all must match')}${r.c.map(condRow).join('')||Hint('No conditions. Every payment that reaches this rule matches.','mb-2 mt-0')}${ro?'':Button({variant:'ghost',size:'sm',icon:'plus','data-cadd':true},'Add condition')}</div>
   <div class="${ISEC}">${SectionLabel('Then')}
     ${a.t==='route'?`<div class="mb-3">${Segmented(['Priority','Split','Cheapest'].map(s=>[s,s]),a.s,'data-strat2')}</div>
@@ -211,16 +211,24 @@ function run(){
     const a=hit.r.a;
     t.innerHTML=`<div class="mt-4 rounded-lg bg-surface-raised p-4 shadow-raised"><div class="text-caption font-medium text-highlight-fg">Matched · ${esc(hit.c.name)}</div><b class="mt-1 block text-body-lg">${esc(hit.r.name)}</b>
     <div class="my-2">${a.t==='route'?Route(a.r.map(h=>({provider:h[0]}))):StatusBadge(a.t==='decline'?'danger':'positive',a.t==='decline'?'Declined · '+a.code:a.label)}</div>
-    <span class="text-caption text-fg-muted">${steps.filter(s=>s[2]==='skip').length} collections skipped · ${steps.filter(s=>s[2]==='miss').length} rules checked before it${hit.r.id==='declined-before'?' · without this rule it would have gone to Adyen again':''}</span></div>`},steps.length*170+60);
+    <span class="text-caption text-fg-muted">${steps.filter(s=>s[2]==='skip').length} groups skipped · ${steps.filter(s=>s[2]==='miss').length} rules checked before it${hit.r.id==='declined-before'?' · without this rule it would have gone to Adyen again':''}</span></div>`},steps.length*170+60);
 }
 
 /* ---------- page ---------- */
+let rtTipOff=false;try{rtTipOff=localStorage.getItem('sy-rt-tip')==='off'}catch(e){}
+const rtTip=()=>rtTipOff?'':`<div class="mb-4 flex items-center gap-3 rounded-md bg-surface-panel px-4 py-2.5 text-caption text-fg-secondary ring-1 ring-inset ring-line" id="rtTip">${ic('info',16,1,16)}<span class="flex-1">${tab==='deposit'?'Payments go top to bottom. A group is skipped when its <b class="font-medium text-fg">Only if</b> doesn’t match; inside it, the first rule that matches picks the providers.':tab==='withdrawal'?'Payouts go top to bottom. The first rule that matches decides: hold it for approvers, or send it back the way the money came in.':tab==='tds'?'Decides whether a card payment asks the issuer to skip the 3-D Secure challenge, or always shows it.':'Only runs while a provider is down. It replaces the whole route for 10 minutes.'}</span><button type="button" class="${btn('ghost','icon-sm')}" data-rt-tip aria-label="Hide this tip">${ic('x',14)}</button></div>`;
+document.addEventListener('click',e=>{if(e.target.closest('[data-rt-tip]')){rtTipOff=true;try{localStorage.setItem('sy-rt-tip','off')}catch(_){}document.getElementById('rtTip')?.remove()}});
+/* the guided flow reads deposit groups and adds the finished rule here */
+const addQuick=c=>{const id='new-'+Date.now().toString(36);const nr={id,name:'New rule',c:[['Amount','>','€0']],a:{t:'route',s:'Priority',r:[R('nuvei','Default')]},v:'—',off:1};
+    sel=id;mode='insp';change(`Added “New rule” to ${c.name} (off until you turn it on)`,()=>{c.rules.unshift(nr)});flash(id);setTimeout(()=>{const n=$('[data-rname]');n&&n.select()},50);};
+window.rtGroups=()=>M.deposit.filter(c=>!c.locked&&c.id!=='blocks');
+window.rtInsert=(gid,pos,rule)=>{const c=M.deposit.find(x=>x.id===gid);if(!c)return;rule.a.r=rule.a.r.map(h=>[h[0],h[1]||(ACC[h[0]]||['Default'])[0],h[2]]);tab='deposit';snap();c.rules.splice(Math.max(0,Math.min(pos,c.rules.length)),0,rule);sel=rule.id;mode='insp'};
 window.pgBuilder=()=>{
   const live=13;
   return `${PageHeader({crumbs:['Routing'],title:'Routing',sub:`Live version ${live} · published 24 Nov by Mara Lind · <span id="dstate">${changes.length?`draft has ${changes.length} change${changes.length>1?'s':''}`:'no draft changes'}</span>`,
-    actions:`${Button({icon:'flask','data-test':true},'Test a payment')}${Button({icon:'route',href:'#rule-new'},'Guided rule')}${Button({variant:'primary',icon:'plus','data-addrule':tab==='deposit'?'cards':M[tab][0].id},'Add rule')}`})}
-  ${Tabs(TABS.map(([k,l])=>[k,l,M[k].reduce((a,c)=>a+c.rules.length,0)]),tab,'data-btab',tab==='deposit'?'First match wins · drag tiles to change priority':tab==='fallback'?'Only runs when a provider is down':tab==='tds'?'Decides how the card is authenticated':'Withdrawals over €5,000 wait for two approvers')}
-  ${bfBar()}<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]"><div id="board" class="min-w-0">${board()}</div><aside class="${PANEL} xl:sticky xl:top-3 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-auto" id="bside" aria-label="Rule details">${side()}</aside></div>
+    actions:`${Button({icon:'flask','data-test':true},'Test a payment')}${Button({variant:'primary',icon:'plus','data-newrule':true},'New rule')}`})}
+  ${Tabs(TABS.map(([k,l])=>[k,l,M[k].reduce((a,c)=>a+c.rules.length,0)]),tab,'data-btab',tab==='deposit'?'Drag to change the order':tab==='fallback'?'Only runs when a provider is down':tab==='tds'?'Decides how the card is authenticated':'Withdrawals over €5,000 wait for two approvers')}
+  ${rtTip()}${bfBar()}<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]"><div id="board" class="min-w-0">${board()}</div><aside class="${PANEL} xl:sticky xl:top-3 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-auto" id="bside" aria-label="Rule details">${side()}</aside></div>
   <div class="sticky bottom-4 z-20 mt-6 hidden items-center gap-3 rounded-lg bg-bar ring-1 ring-inset ring-bar-line py-3 pl-5 pr-3 text-bar-fg shadow-floating data-open:flex" id="cbar" role="status"></div>`;
 };
 function cbar(){
@@ -260,7 +268,7 @@ function startDrag(e){
   if(D.kind==='col')g.classList.add('max-h-56','overflow-hidden');
   g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);D.g=g;
   document.body.dataset.dragging=D.kind;
-  if(D.kind!=='prov'){const ph=document.createElement('div');ph.className=`js-ph flex items-center justify-center border-2 border-dashed border-accent bg-accent-subtle text-caption text-accent-fg ${PH[D.kind]}`;ph.dataset.ph=D.kind;ph.style.height=r.height+'px';ph.innerHTML=D.kind==='rule'?`<span>Drop here · <b class="js-phn font-mono font-medium"></b></span>`:D.kind==='col'?'<span>Drop collection here</span>':'';D.el.after(ph);D.el.classList.add('hidden!');D.el.dataset.dragged='';D.ph=ph}
+  if(D.kind!=='prov'){const ph=document.createElement('div');ph.className=`js-ph flex items-center justify-center border-2 border-dashed border-accent bg-accent-subtle text-caption text-accent-fg ${PH[D.kind]}`;ph.dataset.ph=D.kind;ph.style.height=r.height+'px';ph.innerHTML=D.kind==='rule'?`<span>Drop here · <b class="js-phn font-mono font-medium"></b></span>`:D.kind==='col'?'<span>Drop group here</span>':'';D.el.after(ph);D.el.classList.add('hidden!');D.el.dataset.dragged='';D.ph=ph}
   D.on=true;
 }
 function place(e){
@@ -297,7 +305,7 @@ function endDrag(cancel){
   }else if(d.kind==='col'){
     const order=[...$('#cols').children].filter(x=>x===d.ph||(x.classList.contains('js-col')&&!x.hasAttribute('data-dragged')));const idx=order.indexOf(d.ph);
     const i0=M[tab].findIndex(c=>c.id===d.id);if(idx===i0){render(true);return}
-    const c=M[tab][i0];change(`Moved collection “${c.name}” to C${idx+1}`,()=>{M[tab].splice(i0,1);M[tab].splice(idx,0,c)},true);flash(d.id);
+    const c=M[tab][i0];change(`Moved group “${c.name}” to position ${idx+1}`,()=>{M[tab].splice(i0,1);M[tab].splice(idx,0,c)},true);flash(d.id);
   }else if(d.kind==='hop'){
     const f=findRule(sel);const items=[...d.ph.parentNode.children].filter(x=>x===d.ph||(x.classList.contains('js-hop')&&!x.hasAttribute('data-dragged')));const idx=items.indexOf(d.ph);const i0=+d.id;
     if(idx===i0){$('#bside').innerHTML=side();return}
@@ -322,8 +330,8 @@ document.addEventListener('click',e=>{
   if(x=q('[data-btab]')){tab=x.dataset.btab;sel=null;mode='palette';rerender();return}
   if(x=q('[data-rtog]')){e.stopPropagation();const f=findRule(x.dataset.rtog);change(`Turned ${f.r.off?'on':'off'} “${f.r.name}”`,()=>{f.r.off=!f.r.off});return}
   if(x=q('[data-coll]')){const id=x.dataset.coll;collapsed[id]=!collapsed[id];render(true);return}
-  if(x=q('[data-addrule]')){const c=M[tab].find(c=>c.id===x.dataset.addrule);const id='new-'+Date.now().toString(36);const nr={id,name:'New rule',c:[['Amount','>','€0']],a:{t:'route',s:'Priority',r:[R('nuvei','Default')]},v:'—',off:1};
-    sel=id;mode='insp';change(`Added “New rule” to ${c.name} (off until you turn it on)`,()=>{c.rules.unshift(nr)});flash(id);setTimeout(()=>{const n=$('[data-rname]');n&&n.select()},50);return}
+  if(x=q('[data-newrule]')){if(tab==='deposit'){wzStart(null);return}const g=M[tab].find(c=>!c.locked);if(g)addQuick(g);return}
+  if(x=q('[data-addrule]')){const c=M[tab].find(c=>c.id===x.dataset.addrule);if(tab==='deposit'&&rtGroups().some(g=>g.id===c.id)){wzStart(c.id);return}addQuick(c);return}
   if(x=q('[data-test]')){mode='test';sel=null;if(tab!=='deposit'){tab='deposit';rerender();return}$('#bside').innerHTML=side();$$('#board [data-selected]').forEach(r=>r.removeAttribute('data-selected'));return}
   if(x=q('[data-close-insp]')){sel=null;mode='palette';render();return}
   if(x=q('[data-preset]')){Object.assign(T,JSON.parse(x.dataset.preset));$('#bside').innerHTML=side();run();return}
