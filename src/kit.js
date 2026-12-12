@@ -18,8 +18,9 @@ const BTN_V={
   ghost:'text-fg-secondary hover:bg-surface-sunken hover:text-fg',
   danger:'text-danger-fg hover:bg-danger-subtle',
   'danger-solid':'bg-danger-fg text-surface-raised hover:opacity-90',
-  inverse:'bg-primary-fg text-primary hover:opacity-90',
-  'inverse-ghost':'text-primary-fg hover:bg-primary-fg/10',
+  /* bar actions: only on bg-bar surfaces (changes bars, bulk bars) */
+  inverse:'bg-bar-action text-bar-action-fg hover:opacity-90',
+  'inverse-ghost':'text-bar-fg hover:bg-bar-fg/10',
 };
 /* Size sets height, gap and type; the icon position sets padding per side.
    The icon side gets button-padding-icon (8), the text side button-padding-text-md|sm (12|10). */

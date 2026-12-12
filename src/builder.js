@@ -223,7 +223,7 @@ window.pgBuilder=()=>{
     actions:`${Button({icon:'flask','data-test':true},'Test a payment')}${Button({icon:'route',href:'#rule-new'},'Guided rule')}${Button({variant:'primary',icon:'plus','data-addrule':tab==='deposit'?'cards':M[tab][0].id},'Add rule')}`})}
   ${Tabs(TABS.map(([k,l])=>[k,l,M[k].reduce((a,c)=>a+c.rules.length,0)]),tab,'data-btab',tab==='deposit'?'First match wins · drag tiles to change priority':tab==='fallback'?'Only runs when a provider is down':tab==='tds'?'Decides how the card is authenticated':'Withdrawals over €5,000 wait for two approvers')}
   ${bfBar()}<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]"><div id="board" class="min-w-0">${board()}</div><aside class="${PANEL} xl:sticky xl:top-3 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-auto" id="bside" aria-label="Rule details">${side()}</aside></div>
-  <div class="sticky bottom-4 z-20 mt-6 hidden items-center gap-3 rounded-lg bg-bar py-3 pl-5 pr-3 text-bar-fg shadow-floating data-open:flex" id="cbar" role="status"></div>`;
+  <div class="sticky bottom-4 z-20 mt-6 hidden items-center gap-3 rounded-lg bg-bar ring-1 ring-inset ring-bar-line py-3 pl-5 pr-3 text-bar-fg shadow-floating data-open:flex" id="cbar" role="status"></div>`;
 };
 function cbar(){
   const b=$('#cbar');if(!b)return;b.toggleAttribute('data-open',!!changes.length);

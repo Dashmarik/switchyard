@@ -663,7 +663,7 @@ window.apRulesSettings=()=>{
       ${Checkbox({checked:true,label:'Withdrawals up to €5,000 to an account used before','data-arf':'skip.wd'})}${Checkbox({checked:true,label:'Refunds up to £1,000 within 30 days of the payment','data-arf':'skip.rf'})}${Checkbox({checked:true,label:'Anything in Test mode','data-arf':'skip.test'})}</div></section>
     <section class="mb-3 grid gap-8 rounded-lg bg-surface-raised p-6 shadow-raised lg:grid-cols-[15rem_minmax(0,1fr)]"><div><h3 class="mb-1 text-body-lg">Always</h3><p class="text-caption text-fg-muted">Locked for every workspace. They keep four-eyes approval honest.</p></div><div>
       ${Checkbox({checked:true,disabled:true,label:'You can’t approve something you asked for'})}${Checkbox({checked:true,disabled:true,label:'Two approvals must come from two different people'})}${Checkbox({checked:true,disabled:true,label:'Every decision is logged with its audit ID'})}</div></section>
-    <div class="sticky bottom-4 z-20 mt-6 hidden items-center gap-3 rounded-lg bg-bar py-3 pl-5 pr-3 text-bar-fg shadow-floating data-open:flex" id="arbar" role="status"></div>`;
+    <div class="sticky bottom-4 z-20 mt-6 hidden items-center gap-3 rounded-lg bg-bar ring-1 ring-inset ring-bar-line py-3 pl-5 pr-3 text-bar-fg shadow-floating data-open:flex" id="arbar" role="status"></div>`;
 };
 (()=>{const dirty=new Set();
   const paint=()=>{const b=document.getElementById('arbar');if(!b)return;b.toggleAttribute('data-open',dirty.size>0);

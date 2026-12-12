@@ -16,6 +16,9 @@
   --color-link: var(--color-fg);
   --color-bar: var(--color-primary);
   --color-bar-fg: var(--color-primary-fg);
+  --color-bar-line: transparent;
+  --color-bar-action: var(--color-primary-fg);
+  --color-bar-action-fg: var(--color-primary);
 }
 :root[data-actions=brand] {
   --color-primary: #5a62e0; --color-primary-fg: #ffffff;
@@ -23,14 +26,17 @@
   --color-notice: var(--color-fg-secondary); --color-notice-fg: var(--color-fg); --color-notice-subtle: var(--color-surface-sunken);
   --color-link: var(--color-accent-fg);
   --color-bar: var(--gray-930); --color-bar-fg: var(--gray-0);
+  --color-bar-line: transparent; --color-bar-action: var(--gray-0); --color-bar-action-fg: #5a62e0;
 }
 :root[data-actions=brand][data-theme=dark] {
-  --color-primary: var(--periwinkle-310); --color-primary-fg: var(--gray-945); --color-bar: var(--gray-45); --color-bar-fg: var(--gray-945);
+  --color-primary: var(--periwinkle-310); --color-primary-fg: var(--gray-945);
+  --color-bar: var(--color-surface-raised); --color-bar-fg: var(--color-fg); --color-bar-line: var(--color-line-strong); --color-bar-action: var(--periwinkle-310); --color-bar-action-fg: var(--gray-945);
   --color-highlight: #2dd4bf; --color-highlight-fg: #5eead4; --color-highlight-subtle: #133a36;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-actions=brand]:not([data-theme=light]) {
-    --color-primary: var(--periwinkle-310); --color-primary-fg: var(--gray-945); --color-bar: var(--gray-45); --color-bar-fg: var(--gray-945);
+    --color-primary: var(--periwinkle-310); --color-primary-fg: var(--gray-945);
+  --color-bar: var(--color-surface-raised); --color-bar-fg: var(--color-fg); --color-bar-line: var(--color-line-strong); --color-bar-action: var(--periwinkle-310); --color-bar-action-fg: var(--gray-945);
     --color-highlight: #2dd4bf; --color-highlight-fg: #5eead4; --color-highlight-subtle: #133a36;
   }
 }
