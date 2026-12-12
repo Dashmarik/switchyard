@@ -407,14 +407,14 @@ const invPdf=i=>pdf([[ISSUERS[i.k].n,18,1],[ISSUERS[i.k].addr,8],['',6],[`Invoic
   ...i.lines.filter(l=>l.q).map(l=>[`${l.d}   ${fmtN(l.q)} x ${i.sym}${l.u}   =  ${money(l.a,i.sym)}`,10]),['',6],[`Subtotal ${money(i.sub,i.sym)}`,10],...i.cn.map(c=>[`Credit note ${c.id}  -${money(c.amt,i.sym)}`,10]),['VAT 0% - reverse charge, Article 196 Directive 2006/112/EC',9],[`Total due ${money(i.total,i.sym)}`,12,1],['',6],[`Pay to IBAN ${i.ccy==='GBP'?'GB29 NWBK 6016 1331 9268 19':'IE64 IRCE 9205 0112 3456 78'} - reference ${i.id}`,9]]);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-inv-pay],[data-inv-pdf],[data-invtab],[data-inv-close],[data-cn-pdf]');if(!t)return;const d=t.dataset;e.stopPropagation();
   if(d.invtab){invTab=d.invtab;rerender();return}
-  if(d.invClose!==undefined){location.hash='#invoices';return}
+  if(d.invClose!==undefined){if(INVD){closeInvDrawer();return}location.hash='#invoices';return}
   if(d.invPdf){const i=INV.find(x=>x.id===d.invPdf);saveFile(`${i.id}.pdf`,invPdf(i),()=>toastX({title:`${i.id}.pdf saved`,body:`${ISSUERS[i.k].n} · ${i.period}`,tone:'dl'}));return}
   if(d.cnPdf){const c=CN.find(x=>x.id===d.cnPdf);saveFile(`${c.id}.pdf`,pdf([[ISSUERS[c.k].n,18,1],[`Credit note ${c.id}`,14,1],[`Against invoice ${c.inv}`,10],[c.why,10],[`Credit ${money(c.amt,c.sym)}`,12,1]]),()=>toastX({title:`${c.id}.pdf saved`,tone:'dl'}));return}
   if(d.invPay){payInvoice(INV.find(x=>x.id===d.invPay));return}
 },true);
 const payInvoice=i=>{confirmX({title:`Pay ${money(i.total,i.sym)} to ${ISSUERS[i.k].n}?`,body:`Invoice ${i.id} for ${i.period}. ${i.st==='overdue'?`It was due on ${dstr(i.due,{day:'numeric',month:'long'})}.`:`It’s due on ${dstr(i.due,{day:'numeric',month:'long'})}.`} Payments over €10,000 need a Finance approver.`,ok:`Pay ${money(i.total,i.sym)}`,
   extra:`<div class="mt-4 grid gap-4"><div>${Label('Pay from','ipF')}<select id="ipF" class="${FIELD}"><option>Barclays · ${i.ccy} •••• 2210 · ${i.ccy==='GBP'?'£184,220':'€612,480'} available</option><option>Wise · ${i.ccy} balance</option></select></div><div>${Label('When','ipW')}<select id="ipW" class="${FIELD}"><option>Today, by SEPA Instant</option><option>On the due date</option></select></div>${Hint(`Reference <span class="font-mono text-micro">${i.id}</span> is added so ${ISSUERS[i.k].n} can match it.`,'mt-0')}</div>`,
-  onOk:()=>{i.st='processing';rerender();setTimeout(()=>{i.st='paid';i.paid=new Date(2026,10,25);window.INV_DUE=INV.filter(x=>x.st!=='paid').length;rerender();toastX({title:'Invoice paid',body:`${money(i.total,i.sym)} to ${ISSUERS[i.k].n}. The receipt is in the invoice.`,actions:`<button type="button" class="${btn('secondary','sm')}" data-inv-pdf="${i.id}">Download receipt</button>`})},1800)}})};
+  onOk:()=>{i.st='processing';rerender();invRender();setTimeout(()=>{i.st='paid';i.paid=new Date(2026,10,25);window.INV_DUE=INV.filter(x=>x.st!=='paid').length;rerender();invRender();toastX({title:'Invoice paid',body:`${money(i.total,i.sym)} to ${ISSUERS[i.k].n}. The receipt is in the invoice.`,actions:`<button type="button" class="${btn('secondary','sm')}" data-inv-pdf="${i.id}">Download receipt</button>`})},1800)}})};
 window.pgInvoices=(openId)=>{const s=tv('inv');invOpen=openId||null;
   const base=applyFilters('inv',INV,INV_FIELDS,'st');const cnt=k=>k==='all'?base.length:k==='credits'?CN.length:base.filter(i=>i.st===k).length;
   let rows=applyFilters('inv',INV,INV_FIELDS);if(invTab!=='all'&&invTab!=='credits')rows=rows.filter(i=>i.st===invTab);
@@ -442,7 +442,19 @@ const invDrawer=i=>{if(!i)return'';const I=ISSUERS[i.k];
     ${i.st!=='paid'?`${SectionLabel('Pay by bank transfer','mt-6')}${DataList([['IBAN',mono(i.ccy==='GBP'?'GB29 NWBK 6016 1331 9268 19':'IE64 IRCE 9205 0112 3456 78')],['Reference',mono(i.id)]],{left:true})}`:''}
   </div>
   <div class="flex gap-2 border-t border-line px-6 py-4">${Button({icon:'dl','data-inv-pdf':i.id},'Download PDF')}${i.st!=='paid'&&i.st!=='processing'?Button({variant:'primary',icon:'send','data-inv-pay':i.id,cls:'ml-auto'},`Pay ${money(i.total,i.sym)}`):''}</div></aside>`};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&location.hash.startsWith('#invoice-'))location.hash='#invoices'});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('#modS[data-open]'))return;if(INVD){e.preventDefault();closeInvDrawer();return}if(location.hash.startsWith('#invoice-'))location.hash='#invoices'});
+/* invoice drawer over the list, like payments: no route change, no re-render */
+let INVD=null,invHost,invOpener=null;
+function invRender(){invHost=invHost||Object.assign(document.body.appendChild(document.createElement('div')),{id:'invHost'});
+  document.querySelectorAll('#main tr[data-pd-active]').forEach(r=>r.removeAttribute('data-pd-active'));
+  const i=INVD&&INV.find(x=>x.id===INVD);if(!i){INVD=null;invHost.innerHTML='';return}
+  invHost.innerHTML=invDrawer(i);document.querySelector(`#main tr[data-go="#invoice-${INVD}"]`)?.setAttribute('data-pd-active','');
+  invHost.querySelector('#invD button[data-inv-close]')?.focus({preventScroll:true})}
+window.openInvDrawer=id=>{if(!INVD)invOpener=document.activeElement;INVD=id;invRender()};
+window.closeInvDrawer=()=>{if(!INVD)return;const id=INVD;INVD=null;invRender();const row=document.querySelector(`#main tr[data-go="#invoice-${id}"]`);(row||invOpener)?.focus?.({preventScroll:true})};
+document.addEventListener('click',e=>{const tr=e.target.closest('#main tr[data-go^="#invoice-"]');if(!tr||e.target.closest('input,button,a,label')||e.metaKey||e.ctrlKey)return;e.preventDefault();e.stopImmediatePropagation();openInvDrawer(tr.dataset.go.slice(9))},true);
+document.addEventListener('keydown',e=>{const tr=e.target.closest&&e.target.closest('#main tr[data-go^="#invoice-"]');if(tr&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();openInvDrawer(tr.dataset.go.slice(9))}},true);
+window.addEventListener('hashchange',()=>{if(INVD){INVD=null;invRender()}});
 window.invReminder=()=>{if(remindShown)return;const od=INV.find(i=>i.st==='overdue');if(!od)return;remindShown=true;setTimeout(()=>{if(!location.hash.startsWith('#invoice'))return;confirmX({title:'This invoice hasn’t been paid yet',body:`${ISSUERS[od.k].n} ${od.id} for ${money(od.total,od.sym)} was due on ${dstr(od.due,{day:'numeric',month:'long'})}. Pay it now to keep pay-by-bank running.`,ok:'Pay now',cancel:'Later',onOk:()=>payInvoice(od)})},600)};
 
 
