@@ -92,7 +92,7 @@ const rtile=(r,c)=>{N++;const sh=shadowBy(c,c.rules.indexOf(r)),tmp=r.id==='uk-c
   <span class="js-no text-center font-mono text-micro text-fg-muted group-data-[test=hit]:font-medium group-data-[test=hit]:text-highlight-fg group-data-[test=miss]:text-danger-fg">${pad(N)}</span>
   <div class="min-w-0"><b class="block truncate text-body-lg ${r.off?'text-fg-muted':''}">${esc(r.name)}</b><div class="mt-1 flex flex-wrap items-center gap-1">${r.c.length?r.c.map(cchip).join('<span class="text-caption text-fg-muted">and</span>'):ConditionChip(['','','Any payment'])}</div>${sh?`<div class="mt-1.5 flex items-center gap-1.5 text-caption text-warning-fg">${ic('alert',13,1.2,13)}Never matches · ${esc(sh.name)} above catches every payment</div>`:''}${tmp?`<div class="mt-1.5">${StatusBadge('pending','Temporary · until '+UKS.until)}</div>`:''}</div>
   <div class="js-zone col-span-2 col-start-3 flex min-h-10 flex-wrap items-center gap-2 rounded-sm border-2 border-dashed border-transparent px-2 py-1 transition data-over:border-accent data-over:bg-accent-subtle md:col-span-1 md:col-start-auto ${r.off?'opacity-60':''}" data-zone="${r.id}" data-dropzone>${tmp?act({...r,a:{...r.a,r:[...r.a.r].reverse()}}):act(r)}</div>
-  <div class="min-w-16 text-right max-md:hidden ${''}">${r.pend?StatusBadge('pending','Awaiting approval'):r.bad&&!tmp?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
+  <div class="min-w-16 text-right max-md:hidden ${''}">${ED&&ED.id===r.id?StatusBadge('attention','Unsaved'):r.pend?StatusBadge('pending','Awaiting approval'):r.bad&&!tmp?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
   <span class="col-start-4 row-start-1 md:col-start-auto md:row-start-auto">${Switch({checked:!r.off,'data-rtog':r.id,'aria-label':'Rule on',disabled:!!r.locked})}</span>
 </div>`};
 const FlowConnector=()=>`<div class="js-flow flex items-center gap-2 px-10 py-3 text-caption text-fg-muted" aria-hidden="true"><span class="h-px flex-1 bg-line-strong"></span>No match ${ic('down',12)}<span class="h-px flex-1 bg-line-strong"></span></div>`;
@@ -143,6 +143,10 @@ function palette(){
   ${SectionLabel('Keyboard','mt-6')}
   ${DataList([['Move selected rule',mono('Alt ↑ ↓')],['Undo last change',mono('⌘Z')],['Close panel',mono('Esc')]])}`;
 }
+function edBar(){const on=ED&&ED.id===sel;
+  return on?`<div id="edBar" class="sticky top-0 z-10 my-2 flex flex-wrap items-center gap-2 rounded-md bg-accent-subtle px-3 py-2 ring-1 ring-inset ring-accent/30"><span class="size-2 shrink-0 rounded-full bg-accent"></span><span class="min-w-0 flex-1 text-caption"><b class="block font-medium text-accent-fg">${ED.edits.length} unsaved edit${ED.edits.length>1?'s':''}</b><span class="text-fg-secondary">Not in the draft yet.</span></span>${Button({variant:'ghost',size:'sm','data-ed-discard':true},'Discard')}${Button({variant:'primary',size:'sm','data-ed-save':true},'Save rule')}</div>`
+  :`<p class="my-2 text-caption text-fg-muted">Edits here stay in this panel until you save the rule.</p>`}
+function edBarPaint(){const s=$('#edSlot');if(s)s.innerHTML=edBar()}
 function inspector(){
   const f=findRule(sel);if(!f){mode='palette';return palette()}
   const {r,c}=f,a=r.a,ro=r.locked;
@@ -155,6 +159,7 @@ function inspector(){
   return `<div class="mb-2 flex items-center justify-between"><span class="text-caption font-medium text-fg-muted">Rule ${pad(allIdx)} · ${esc(c.name)}</span>${XB('data-close-insp','Close panel',15)}</div>
   <input class="w-full rounded-md border border-transparent bg-transparent px-2 py-1 -mx-2 text-heading outline-none hover:border-line focus:border-accent focus:ring-4 focus:ring-accent/20 disabled:text-fg-muted" value="${esc(r.name)}" data-rname ${ro?'disabled':''} aria-label="Rule name">
   <label class="mb-2 mt-2 flex items-center gap-2 text-caption text-fg-muted">${Switch({checked:!r.off,'data-rtog':r.id,disabled:!!ro})}${r.off?'Off · skipped':'On · checked in order'}</label>
+  <div id="edSlot">${edBar()}</div>
   <div class="${ISEC}">${SectionLabel('Only if · from the group')}<div class="flex flex-wrap gap-1">${c.pre.length?c.pre.map(cchip).join(''):ConditionChip(['','','All payments'])}</div></div>
   <div class="${ISEC}">${SectionLabel('When · all must match')}${r.c.map(condRow).join('')||Hint('No conditions. Every payment that reaches this rule matches.','mb-2 mt-0')}${ro?'':Button({variant:'ghost',size:'sm',icon:'plus','data-cadd':true},'Add condition')}</div>
   <div class="${ISEC}">${SectionLabel('Then')}
@@ -169,6 +174,7 @@ function inspector(){
     ${Checkbox({checked:true,disabled:true,label:'Never retry hard declines',hint:'Lost, stolen, fraud and do-not-try-again codes stop the route. Locked on.'})}</div>
   <div class="${ISEC}">${SectionLabel('3-D Secure')}${fsel('',a.tds||'Use 3-D Secure rules',['Use 3-D Secure rules','Force 3DS','Request exemption'],'data-tds aria-label="3-D Secure"')}</div>`:''}
   <div class="${ISEC}">${SectionLabel('Note')}<textarea class="${FIELD_SM} h-16 resize-y py-2" placeholder="Why this rule exists, for the next person" aria-label="Note">${r.id==='declined-before'?'Card already refused by Adyen today: a second Adyen try almost never passes. Added after the 18 Nov dip.':''}</textarea></div>
+  ${ED&&ED.id===r.id?`<div class="flex justify-end gap-2 border-t border-line py-3">${Button({variant:'ghost',size:'sm','data-ed-discard':true},'Discard edits')}${Button({variant:'primary',size:'sm',icon:'check','data-ed-save':true},'Save rule')}</div>`:''}
   <div class="flex flex-wrap gap-2 border-t border-line pt-3">${RULES.some(x=>x.id===r.id)?Button({size:'sm',icon:'sliders',href:'#rule-'+r.id},'Performance'):''}${ro?'':Button({variant:'ghost',size:'sm',icon:'copy','data-rdup':true},'Duplicate')+Button({variant:'danger',size:'sm',icon:'trash','data-rdel':true},'Delete')}</div>`;
 }
 let T={m:'Card',brand:'Visa',ic:'GB',amt:2400,ftd:false,vip:false,dec:true,ccy:'GBP',down:'None'};
@@ -271,7 +277,24 @@ const covers=(e,l)=>e.c.every(x=>l.c.some(y=>ckey(y)===ckey(x)));
 const shadowBy=(c,i)=>{const l=c.rules[i];if(l.off||c.off)return null;for(let j=0;j<i;j++){const e=c.rules[j];if(!e.off&&covers(e,l))return e}return null};
 const shadowed=(k=tab)=>{const out=[];for(const c of M[k])c.rules.forEach((r,i)=>{const e=shadowBy(c,i);if(e)out.push({r,e,c,k})});return out};
 const allShadowed=()=>TABS.flatMap(t=>shadowed(t[0]));
-const change=(t,fn,keepSide)=>{const before=new Set(allShadowed().map(x=>x.r.id));snap();fn();const nw=allShadowed().filter(x=>!before.has(x.r.id));log(nw.length?`${t} · ${nw.map(x=>x.r.name).join(', ')} can’t be reached`:t);render(keepSide)};
+/* Edits made in the rule panel are held as one unsaved edit until "Save rule".
+   Only then do they join the draft (the bar at the bottom), which is published as a whole. */
+let ED=null,evInsp=false;
+['click','change','input','keydown'].forEach(ty=>document.addEventListener(ty,e=>{evInsp=mode==='insp'&&!!(e.target.closest&&e.target.closest('#bside'))},true));
+const edSummary=()=>{const nm=ED.name,m=new Map();ED.edits.forEach(t=>{let x=t.split(`“${nm}” `).join('').split(` “${nm}”`).join('').replace(/ (in|of|to|from)$/,'');x=x[0].toLowerCase()+x.slice(1);m.delete(x.split(' ').slice(0,2).join(' '));m.set(x.split(' ').slice(0,2).join(' '),x)});const u=[...m.values()];return u.slice(0,3).join(', ')+(u.length>3?` and ${u.length-3} more`:'')};
+const edSave=()=>{if(!ED)return;const f=findRule(ED.id);hist.push(ED.M);const sh=allShadowed().filter(x=>!ED.sh.has(x.r.id));log(`Edited “${f?f.r.name:ED.name}” · ${edSummary()}${sh.length?` · ${sh.map(x=>x.r.name).join(', ')} can’t be reached`:''}`);ED=null;render();toast('Rule saved to the draft','Review and publish sends all draft changes for approval.',false)};
+const edDiscard=()=>{if(!ED)return;const s=JSON.parse(ED.M);Object.keys(M).forEach(k=>M[k]=s[k]);ED=null;render()};
+const edNudge=()=>{const b=$('#edBar');if(b){b.classList.remove('animate-flash');b.offsetWidth;b.classList.add('animate-flash');b.scrollIntoView({block:'nearest'})}toast('Save or discard this rule first','Your edits to this rule aren’t in the draft yet.',false)};
+document.addEventListener('click',e=>{if(!ED||!$('#board'))return;
+  if(e.target.closest('[data-ed-save]')){edSave();return}
+  if(e.target.closest('[data-ed-discard]')){edDiscard();return}
+  const away=e.target.closest('[data-close-insp],[data-btab],[data-gsel],[data-gnew],[data-rsel],[data-test],[data-newrule],[data-review],[data-undo],[data-discard]')||(e.target.closest('#board [data-id]')&&!e.target.closest(`#board [data-id="${ED.id}"]`)&&!e.target.closest('#bside'));
+  if(away){e.preventDefault();e.stopImmediatePropagation();edNudge()}},true);
+document.addEventListener('keydown',e=>{if(ED&&e.key==='Escape'&&$('#board')&&!$('#modS[data-open]')){e.stopImmediatePropagation();edNudge()}},true);
+window.addEventListener('hashchange',()=>{if(ED){const f=findRule(ED.id);hist.push(ED.M);log(`Edited “${f?f.r.name:ED.name}” · ${edSummary()}`);ED=null}});
+const change=(t,fn,keepSide)=>{
+  if(evInsp&&sel){if(!ED||ED.id!==sel){const f=findRule(sel);ED={id:sel,name:f&&f.r.name,M:JSON.stringify(M),sh:new Set(allShadowed().map(x=>x.r.id)),edits:[]}}fn();ED.edits.push(t);render(keepSide);if(keepSide)edBarPaint();return}
+  const before=new Set(allShadowed().map(x=>x.r.id));snap();fn();const nw=allShadowed().filter(x=>!before.has(x.r.id));log(nw.length?`${t} · ${nw.map(x=>x.r.name).join(', ')} can’t be reached`:t);render(keepSide)};
 /* one number per rule: its position on the board, always with its name */
 window.ruleNo=id=>{for(const t of TABS){let n=0;for(const c of M[t[0]])for(const r of c.rules){n++;if(r.id===id)return n}}return 0};
 window.ruleLabel=id=>{const f=TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules)).find(r=>r.id===id);return f?`Rule ${pad(ruleNo(id))} · ${f.name}`:id};
