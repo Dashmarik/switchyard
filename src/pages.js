@@ -37,7 +37,7 @@ function shell(){
     ${SbItem({id:'overview',icon:'grid',label:'Overview'})}
     ${SbItem({id:'payments',icon:'pay',label:'Payments',count:'12,480'})}
     ${SbItem({id:'routing',icon:'route',label:'Routing',count:String(RULES.length)})}
-    ${SbItem({id:'approvals',icon:'shield',label:'Approvals',badge:APPR.length||''})}
+    ${SbItem({id:'approvals',icon:'shield',label:'Approvals',badge:MINE().length||''})}
     ${SbItem({id:'invoices',icon:'invoice',label:'Invoices',badge:window.INV_DUE||2})}
     ${SbSec('Connect')}
     ${SbItem({id:'providers',icon:'plug',label:'Providers',count:'8'})}
@@ -111,7 +111,7 @@ const LEG={fg:'bg-fg',acc:'bg-highlight',red:'bg-danger',exp:'border-2 border-fg
 const legend=items=>`<div class="flex flex-wrap gap-3 text-caption text-fg-muted">${items.map(([l,c])=>`<span class="flex items-center gap-1"><i class="size-2 rounded-full ${LEG[c]}"></i>${l}</span>`).join('')}</div>`;
 const AppCard=(a,i,active)=>`<div class="${cx('mb-3 rounded-lg p-4',active?'ap-sel':'xl:mr-3 ring-1 ring-inset ring-line hover:bg-surface-muted cursor-pointer')}" ${i!=null?`data-ap="${a.id}" role="button" tabindex="0" aria-current="${active}"`:''}>
   <div class="flex items-center justify-between text-caption text-fg-muted">${IdChip(a.id,a.k==='rule'?'route':a.k==='rf'?'retry':a.k==='tr'?'wallet':'pay')}<span>${a.ago}</span></div>
-  ${active?'<i class="ap-fil ap-fil-t" aria-hidden="true"></i><i class="ap-fil ap-fil-b" aria-hidden="true"></i>':''}<h4 class="mb-0.5 mt-2 text-body-lg">${esc(a.ttl)}</h4><p class="text-caption text-fg-muted">${esc(a.sub)}</p>${a.prog&&a.prog[0]?`<div class="mt-3">${StatusBadge('recovered',`${a.prog[0]} of ${a.prog[1]} approved`)}</div>`:a.exp?`<div class="mt-3">${StatusBadge('warning',`Expires in ${a.exp}`)}</div>`:''}</div>`;
+  ${active?'<i class="ap-fil ap-fil-t" aria-hidden="true"></i><i class="ap-fil ap-fil-b" aria-hidden="true"></i>':''}<h4 class="mb-0.5 mt-2 text-body-lg">${esc(a.ttl)}</h4><p class="text-caption text-fg-muted">${esc(a.sub)}</p>${a.prog&&a.prog[0]?`<div class="mt-3">${StatusBadge('recovered',`${a.prog[0]} of ${a.prog[1]} approved`)}</div>`:a.wait?`<div class="mt-3 flex flex-wrap gap-2">${StatusBadge('pending',esc(a.wait))}${StatusBadge('warning',`Expires in ${EXP(a)[0]}`)}</div>`:`<div class="mt-3">${StatusBadge('warning',`Expires in ${EXP(a)[0]}`)}</div>`}</div>`;
 window.ApprovalCard=AppCard;
 function pgOverview(){
   let RTS;
@@ -133,8 +133,7 @@ function pgOverview(){
     <div class="relative mt-6 min-h-72" id="ovFig"><svg id="ovSvg" class="absolute inset-0 size-full" role="img" aria-label="${P?`Payments by provider per day, last ${P.N} days.`:'Payments by provider through the day. Adyen drops at 09:40, Checkout.com picks up the volume.'}"></svg></div>
     <p class="mt-2 text-caption text-fg-muted max-2xl:hidden">One row per connected provider that took payments in this period · <a href="#providers" class="lnk font-normal">Manage providers</a></p>
     ${P?Callout({cls:'mt-4 max-2xl:hidden',body:P.N===7?`Adyen dipped on UK cards on <b class="font-medium">${bad} of 7 days</b>; today’s drop to 61% is the deepest. Checkout.com recovered ${fmtN(P.tot.cas)} of ${fmtN(P.tot.uk)} cascaded payments this week.`:`Over 30 days Adyen dipped on UK cards on <b class="font-medium">${bad} days</b>. Checkout.com recovered ${fmtN(P.tot.cas)} payments, ${eurM(P.tot.cas*175)} that would have been lost.`,
-      actions:`${Button({variant:'primary',size:'sm',icon:'route','data-shift':true},'Make Checkout.com primary · 1 h')}${Button({variant:'ghost',size:'sm',href:'#rule-uk-cards',iconRight:'arrow'},'Trace')}`}):Callout({cls:'mt-4 max-2xl:hidden',body:`Adyen approval on UK Visa debit fell to <b class="font-medium">61%</b> at 09:40. 212 payments cascaded to Checkout.com and 188 were approved there.`,
-      actions:`${Button({variant:'primary',size:'sm',icon:'route','data-shift':true},'Make Checkout.com primary · 1 h')}${Button({variant:'ghost',size:'sm',href:'#rule-uk-cards',iconRight:'arrow'},'Trace')}`})}
+      actions:`${Button({variant:'primary',size:'sm',icon:'route','data-shift':true},'Make Checkout.com primary · 1 h')}${Button({variant:'ghost',size:'sm',href:'#rule-uk-cards',iconRight:'arrow'},'Trace')}`}):''}
   </section>
   ${AttnCard()}
   </div>
@@ -259,6 +258,12 @@ let rs=3;const rnd2=()=>((rs=(rs*9301+49297)%233280)/233280);
 
 /* ---------- payment detail ---------- */
 window.pgPayment=pgPayment;
+/* what support can tell the client about a failed payment, by decline code */
+const CLIENT_MSG={soft:"Your bank didn’t approve this payment. Please try again in a few minutes, or use another card.",funds:"Your bank declined the payment. Please check your balance or use another card.",fraud:"We couldn’t take this payment. Please contact your bank, or deposit with another method.",pix:"The Pix code expired before payment. Please start a new deposit.",exp:"This card has expired. Please use another card.",details:"Some card details didn’t match. Please check them and try again.",tds:"Your bank’s security check wasn’t completed. Please try again and approve it in your banking app.",cancel:"The payment was cancelled in your banking app. Please start a new deposit if you want to continue.",other:"We couldn’t complete this payment. Please try again, or use another method."};
+const FRAUD=new Set(['43','41','RB','VEL','CR2']);
+const msgKey=c=>FRAUD.has(c)?'fraud':['05','91','65','61','OB3'].includes(c)?'soft':['51','OB2','EW1'].includes(c)?'funds':c==='PX1'?'pix':c==='54'?'exp':['14','N7'].includes(c)?'details':c==='3D'?'tds':c==='OB1'?'cancel':'other';
+window.clientMsg=p=>{const k=msgKey(p.code),t=CLIENT_MSG[k];return `<div class="mb-4 flex flex-wrap items-start gap-3 rounded-lg bg-surface-raised p-4 ring-1 ring-inset ring-line"><span class="grid size-8 shrink-0 place-items-center rounded-md bg-surface-sunken text-fg-secondary">${ic('mail',15)}</span><div class="min-w-0 flex-1 basis-60"><b class="block text-caption font-medium text-fg-muted">What to tell the client</b><p class="mt-0.5 text-body" data-cmsg>${t}</p>${k==='fraud'?`<p class="mt-1 flex items-center gap-1.5 text-caption text-warning-fg">${ic('alert',13,1.2,13)}Don’t mention the reason to the client.</p>`:''}</div>${Button({size:'sm',icon:'copy','data-copymsg':true},'Copy')}</div>`};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copymsg]');if(!b)return;const t=b.closest('div').querySelector('[data-cmsg]')?.textContent||'';try{navigator.clipboard.writeText(t)}catch(_){}toast('Copied','Paste it into your reply to the client.')});
 function pgPayment(id,mode){
   const p=PAYS.find(x=>x.id==='PAY-'+id);if(!p)return null;
   const cas=p.st==='cas',fail=p.st==='fail',blocked=!p.route.length;
@@ -267,7 +272,7 @@ function pgPayment(id,mode){
   const key=p.id.slice(-4);const dip=cas&&p.r==='uk-cards'&&p.day===0&&p.ts>=9*3600+40*60;
   const logL=[['I',`payment ${p.id} created · ${amt} · ${meth}`]];
   if(blocked){logL.push(['E',`rule "${rule.name}" matched · declined before routing · ${p.code}`],['I','webhook '+(p.type==='Deposit'?'deposit':'payout')+'.failed → halden-backoffice 200'])}
-  else{logL.push(['I',`rule ${rule.no} "${rule.name}" matched · ${rule.s.toLowerCase()} ${rule.r.join(' → ')}`]);
+  else{logL.push(['I',`rule ${rule.no} "${rule.name}" (${rule.id}) matched · ${rule.s.toLowerCase()} ${rule.r.join(' → ')}`]);
     p.route.forEach((k,i)=>{const last=i===p.route.length-1;logL.push(['I',`attempt ${i+1} ${k} · idem key ${key}-a${i+1}${p.tds!=='—'?' · 3DS '+p.tds:''}`]);
       if(!last||fail){const soft=!last||p.soft;logL.push([soft?'W':'E',`attempt ${i+1} ${k} · refused · ${(last?p.code:'05')} ${(last?p.reason:'Do not honour').toLowerCase().replace(/ /g,'_')} · ${soft?'soft':'hard'} · ${Math.round(p.ms*.6)} ms`]);
         if(!last&&dip&&i===0)logL.push(['I','health: adyen GB visa-debit auth 61.2% (15 min, n=318) · below 75% floor']);
@@ -294,7 +299,7 @@ function pgPayment(id,mode){
   const rest=rule.r.filter(k=>!p.route.includes(k)).map(k=>({provider:k,outcome:'idle'}));
   const ACTS=`${Button({href:'#rule-'+p.r,icon:'route'},'Open rule')}${p.st==='ok'||cas?Button({variant:'primary',icon:'retry','data-toast':`Refund started|${money(p.a,p.cur)} goes back to ${p.cu} in 1–3 days.`},'Refund'):fail&&p.soft&&!blocked?Button({variant:'primary',icon:'retry','data-toast':`Retry sent|${p.id} goes to the next healthy provider with a new idempotency key.`},'Retry'):fail?Button({variant:'primary',icon:'shield'},'Review customer'):''}`;
   const BANNERS=`${cas?Banner({title:'Recovered by cascade',body:`${PV[p.route[0]].n} refused it with a soft decline${dip?' during the 09:40 dip':''}. ${PV[p.prov].n} approved it ${(p.ms/1000).toFixed(1)} s later; the customer saw one payment.`}):''}
-  ${fail?Banner({tone:'danger',icon:'alert',title:blocked?'Declined by a rule':p.soft?'Declined on every provider':'Hard decline, not retried',body:blocked?`${esc(p.note)}. No provider saw this payment.`:p.soft?`${esc(p.reason)}. The issuer may approve it later; you can retry it once.`:`${esc(p.reason)}. Retrying on another provider would risk a chargeback and a fraud flag.`}):''}`;
+  ${fail?Banner({tone:'danger',icon:'alert',title:blocked?'Declined by a rule':p.soft?'Declined on every provider':'Hard decline, not retried',body:blocked?`${esc(p.note)}. No provider saw this payment.`:p.soft?`${esc(p.reason)}. The issuer may approve it later; you can retry it once.`:`${esc(p.reason)}. Retrying on another provider would risk a chargeback and a fraud flag.`}):''}${fail?clientMsg(p):''}`;
   const ROUTEBLK=`<div class="mb-4 rounded-lg bg-surface-raised p-4 shadow-raised">${blocked?payRoute(p):Route([...p.route.map((k,i)=>({provider:k,outcome:outcome(k,i)})),...(fail?rest:[])])}</div>
       ${Timeline([steps])}
       ${DataList([['Customer',`${esc(p.cu)} · <span class="font-mono text-micro">${p.cuId}</span>`],['Client since',cu?String(cu.since):'—'],['Method',esc(p.m)+(p.last4?` <span class="font-mono text-micro text-fg-muted">•${p.last4}</span>`:'')],['Issuer',esc(p.issuer||'—')],['Rule',esc(rule.name)],['In EUR',money(Math.round(p.eur*100)/100,'€')],['Fees',money(p.fee,'€')],['Payment ID',mono(p.id)]],{cls:'mt-3'})}`;
@@ -313,16 +318,16 @@ function pgPayment(id,mode){
 /* ---------- rule detail ---------- */
 function pgRule(id){
   const r=RULES.find(x=>x.id===id);if(!r)return null;
-  const uk=id==='uk-cards';
+  const uk=id==='uk-cards';const rr=uk&&UKS.s==='live'?[...r.r].reverse():r.r;const dip=uk&&UKS.s!=='live'&&UKS.s!=='ok';
   const Step=({no,icon,logo,title,sub,right,fail})=>`<div class="${cx('mb-3 flex min-h-16 items-center gap-3 rounded-lg bg-surface-raised px-4 py-3 shadow-raised',fail&&'ring-2 ring-danger')}"><span class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-sunken font-mono text-micro text-fg-muted">${no}</span>${logo||`<span class="grid size-6 place-items-center rounded-sm bg-surface-sunken text-fg">${ic(icon,12)}</span>`}<div class="min-w-0"><b class="block text-body-lg">${title}</b><span class="text-caption text-fg-muted">${sub}</span></div><span class="ml-auto flex items-center gap-3 whitespace-nowrap font-mono text-micro text-fg-muted">${right}</span></div>`;
-  const provRows=r.r.map((k,i)=>Step({no:String(i+1).padStart(2,'0'),logo:ProviderLogo(k),title:`${i===0?'Try':'Cascade to'} ${PV[k].n}`,sub:i===0?'Every matched payment starts here':'On soft declines and timeouts · fresh idempotency key',right:uk&&i===0?StatusBadge('danger','61% · 15 min'):PV[k].auth,fail:uk&&i===0})).join('');
+  const provRows=rr.map((k,i)=>Step({no:String(i+1).padStart(2,'0'),logo:ProviderLogo(k),title:`${i===0?'Try':'Cascade to'} ${PV[k].n}`,sub:i===0?'Every matched payment starts here':'On soft declines and timeouts · fresh idempotency key',right:dip&&k==='adyen'?StatusBadge('danger','61% · 15 min'):uk&&UKS.s==='live'&&i===0?StatusBadge('pending','Temporary · until '+UKS.until):PV[k].auth,fail:dip&&k==='adyen'})).join('');
   return `${PageHeader({crumbs:['<a class="hover:text-fg" href="#routing">Routing</a>',esc(r.name)],title:esc(r.name),sub:`Rule ${r.no} · ${r.m.join(' · ')} · ${r.vol} payments today`,
     actions:`<label class="flex items-center gap-2 text-body">${Switch({checked:true,'aria-label':'Active'})}Active</label>${Button({icon:'flask','data-cmd':true},'Test')}${Button({variant:'primary',href:'#routing',icon:'edit'},'Edit')}`})}
-  ${uk?Callout({cls:'mb-3',body:`Adyen is approving 61% of UK Visa debit since 09:40. The cascade is covering it: ${STATS.cas} of ${TODAY.filter(p=>p.route.length>1&&p.r==='uk-cards').length} recovered on Checkout.com.`,actions:`${Button({variant:'primary',size:'sm','data-shift':true},'Make Checkout.com primary · 1 h')}${Button({variant:'ghost',size:'sm',href:'#pay-'+HERO1.slice(4),iconRight:'arrow'},'Trace')}`}):''}
+  ${uk?uksBanner():''}
   <div class="grid grid-cols-12 gap-4">
     <div class="col-span-12 grid gap-4 xl:col-span-8">
       <section class="${PANEL}">${PanelHead('Route',{count:r.r.length+2,actions:Button({size:'sm',icon:'plus'},'Add provider')})}
-        <div class="mb-3 px-1">${Route(r.r.map((k,i)=>({provider:k,outcome:'idle'})))}</div>
+        <div class="mb-3 px-1">${Route(rr.map((k,i)=>({provider:k,outcome:'idle'})))}</div>
         ${Step({no:'in',icon:'route',title:'Match',sub:`${r.m.join(' and ')} · ${r.d}s only`,right:`${r.vol} today`})}
         ${provRows}
         ${Step({no:'✕',icon:'pause',title:'Stop on hard declines',sub:'stolen, lost, pickup, fraud · never retried',right:`${TODAY.filter(p=>p.r===r.id&&p.st==='fail'&&!p.soft).length} today`})}
@@ -472,9 +477,9 @@ const costs=()=>`${Hint('“Cheapest” routing reads these fees. Turn on <b cla
 function pgProviders(){
   const con=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'],av=['paysafe','stripe','worldpay','yapily','dlocal'];
   const ks=pvTab==='connected'?con:pvTab==='attention'?['adyen','checkout']:av;
-  const ProviderCard=k=>{const p=PV[k];const off=p.st==='off';return `<div class="flex min-h-48 flex-col gap-3 rounded-lg bg-surface-raised p-5 shadow-raised"><div class="flex items-center gap-3">${ProviderLogo(k,'lg')}<div><b class="block text-body-lg">${p.n}</b><small class="text-caption text-fg-muted">${p.t}</small></div></div><p class="text-caption text-fg-secondary">${p.d}</p>${off?'':`<div class="flex gap-4 text-caption text-fg-muted"><span>Approved <b class="font-medium tabular-nums text-fg">${p.auth}</b></span><span>Today <b class="font-medium tabular-nums text-fg">${p.vol}</b></span>${BAL&&BAL[k]?`<span>Balance <b class="font-medium tabular-nums text-fg">${eurM(BAL[k].avail)}</b></span>`:''}</div>`}<div class="mt-auto flex items-center justify-between">${off?StatusBadge('pending','Not connected'):k==='adyen'?StatusBadge('warning','UK debit degraded'):p.exp?StatusBadge('warning','Key expires in 3 days'):StatusBadge('positive','Connected')}${off?Button({variant:'primary',size:'sm','data-toast':`${p.n} connected|Add it to a rule to start routing.`},'Connect'):Button({size:'sm'},'Manage')}</div></div>`};
+  const ProviderCard=k=>{const p=PV[k];const off=p.st==='off';return `<div class="flex min-h-48 flex-col gap-3 rounded-lg bg-surface-raised p-5 shadow-raised"><div class="flex items-center gap-3">${ProviderLogo(k,'lg')}<div><b class="block text-body-lg">${p.n}</b><small class="text-caption text-fg-muted">${p.t}</small></div></div><p class="text-caption text-fg-secondary">${p.d}</p>${off?'':`<div class="flex gap-4 text-caption text-fg-muted"><span>Approved <b class="font-medium tabular-nums text-fg">${p.auth}</b></span><span>Today <b class="font-medium tabular-nums text-fg">${p.vol}</b></span>${BAL&&BAL[k]?`<span>Balance <b class="font-medium tabular-nums text-fg">${eurM(BAL[k].avail)}</b></span>`:''}</div>`}<div class="mt-auto flex items-center justify-between">${off?StatusBadge('pending','Not connected'):k==='adyen'?StatusBadge('warning','UK debit degraded'):p.exp?StatusBadge('warning','Key expires in 3 days'):StatusBadge('positive','Connected')}${off?Button({variant:'primary',size:'sm','data-connect':k},'Connect'):Button({size:'sm'},'Manage')}</div></div>`};
   return `${PageHeader({crumbs:['Providers'],title:'Providers',sub:'8 connected · 2 need attention',actions:`<button type="button" data-cmd class="${SEARCH_FIELD} w-56">${ic('search')}Search providers${Kbd('⌘K')}</button>${Button({variant:'primary',icon:'plus','data-pvtab':'available'},'Add provider')}`})}
-  ${Banner({icon:'key',title:'Checkout.com API key expires in 3 days',body:'Rotate it before Saturday or rule 1 loses its fallback.',actions:`${Button({size:'sm','data-toast':'Key rotated|Checkout.com is using the new key. Nothing was interrupted.'},'Rotate key')}<button type="button" class="${btn('ghost','icon-sm')}" aria-label="Dismiss">${ic('x',14)}</button>`})}
+  ${Banner({icon:'key',title:'Checkout.com API key expires in 3 days',body:'Rotate it before Saturday or Rule 10 · UK cards loses its fallback.',actions:`${Button({size:'sm','data-toast':'Key rotated|Checkout.com is using the new key. Nothing was interrupted.'},'Rotate key')}<button type="button" class="${btn('ghost','icon-sm')}" aria-label="Dismiss">${ic('x',14)}</button>`})}
   <section class="${PANEL}">${Tabs([['connected','Connected',8],['attention','Needs attention',2],['balances','Balances & settlements'],['costs','Costs and fees',12],['available','Available',av.length]],pvTab,'data-pvtab')}
   ${pvTab==='costs'?(window.feeSummary?feeSummary():'')+costs():pvTab==='balances'?pvBalances():`<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">${ks.map(ProviderCard).join('')}</div>`}</section>`;
 }
@@ -518,28 +523,43 @@ function pgMethods(){
   </div>`}`;
 }
 
+/* ---------- the UK cards incident: one banner, read by Overview and the rule page ---------- */
+window.uksBanner=(cls='mb-3')=>{
+  const S=UKS.s,you=UKS.by==='you';
+  if(S==='dip')return Callout({cls,icon:'alert',body:`<b class="font-medium">Adyen below floor</b> · Adyen is approving 61% of UK Visa debit since 09:40. The cascade is covering it: 188 of 212 recovered on Checkout.com.`,actions:`${Button({variant:'primary',size:'sm',icon:'route','data-shift':true},'Make Checkout.com primary · 1 h')}${Button({variant:'ghost',size:'sm',href:'#pay-'+HERO1.slice(4),iconRight:'arrow'},'Trace')}`});
+  if(S==='waiting')return Callout({cls,icon:'hourglass',body:you?`You asked to make Checkout.com primary for 1 h · waiting for Jonas Becker to approve.`:`<b class="font-medium">Jonas Becker</b> asked to make Checkout.com primary for 1 h · waiting for approval.`,actions:Button({variant:you?'secondary':'primary',size:'sm','data-apgo':UKS.req},you?'View request':'Review')});
+  if(S==='live')return Callout({cls,icon:'route',body:`<b class="font-medium">Checkout.com is primary until ${UKS.until}</b> · ${UKS.left||58} min left. UK cards try Checkout.com first, then Adyen.`,actions:`${Button({size:'sm','data-uks-end':true},'End now')}${Button({variant:'ghost',size:'sm','data-uks-ext':true},'Extend 1 h')}`});
+  return '';
+};
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-apgo]');if(g){e.preventDefault();e.stopPropagation();apSel=g.dataset.apgo;location.hash='#approvals';if(location.hash==='#approvals')rerender();return}
+  if(e.target.closest('[data-uks-end]')){uksSet('ok');pushNote(['routing','route','accent','UK cards is back on Adyen first','Adyen is approving 88%.','11:02',1,'#rule-uk-cards','Open rule']);toast('UK cards is back on Adyen first','Adyen is approving 88%.');return}
+  if(e.target.closest('[data-uks-ext]')){uksSet('live',{until:'13:02',left:118});toast('Extended to 13:02','Checkout.com stays primary for UK cards for one more hour.');return}
+},true);
+
 /* ---------- approvals ---------- */
 let apSel='WD-214';
 function pgApprovals(){
-  const a=APPR.find(x=>x.id===apSel)||APPR[0];const fresh=window._apFresh;window._apFresh=null;
-  return `${PageHeader({crumbs:['Approvals'],title:'Approvals',sub:`${APPR.length} waiting on you · ${DEC_N} decided today`,actions:Button({icon:'shield','data-arules':''},'Approval rules')})}
+  const mine=MINE(),oth=OTHERS();const a=APPR.find(x=>x.id===apSel)||mine[0]||oth[0];const ro=!!(a&&a.wait);const fresh=window._apFresh;window._apFresh=null;
+  return `${PageHeader({crumbs:['Approvals'],title:'Approvals',sub:`${mine.length} waiting on you${oth.length?` · ${oth.length} waiting on others`:''} · ${DEC_N} decided today`,actions:Button({icon:'shield','data-arules':''},'Approval rules')})}
   <!-- One panel: the list on the left, a white reading pane on the right. The selected tile joins the pane like a tab. -->
   <div class="grid rounded-lg bg-surface-panel ring-1 ring-inset ring-line xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
     <div class="p-6 xl:pr-0">
-      <div class="xl:mr-3">${PanelHead('Waiting on you',{count:APPR.length})}</div>${APPR.length?APPR.map((x,i)=>AppCard(x,i,x.id===a.id)).join(''):`<p class="rounded-lg p-4 text-caption text-fg-muted ring-1 ring-inset ring-line xl:mr-3">Nothing waiting on you.</p>`}
+      <div class="xl:mr-3">${PanelHead('Waiting on you',{count:mine.length})}</div>${mine.length?mine.map((x,i)=>AppCard(x,i,x.id===a.id)).join(''):`<p class="rounded-lg p-4 text-caption text-fg-muted ring-1 ring-inset ring-line xl:mr-3">Nothing waiting on you.</p>`}
+      ${oth.length?`<div class="mt-6 xl:mr-3">${PanelHead('Waiting on others',{count:oth.length})}</div>${oth.map((x,i)=>AppCard(x,i,x.id===a.id)).join('')}`:''}
       <div class="mt-6 border-t border-line pt-6 xl:mr-3"><div class="pr-4">${PanelHead('Decided today',{count:DEC_N})}${Timeline(DECIDED.slice(0,4).map((d,i)=>{const h=TimelineItem(d);return i===0&&fresh?h.replace('<li class="','<li class="tl-new '):h}))}${DEC_N>4?MoreRow(`${DEC_N-4} more decided today`,'#approvals'):''}</div></div>
     </div>
-    ${!APPR.length?`<section class="ap-pane m-3 grid place-items-center rounded-lg bg-surface-raised p-6 text-center ring-1 ring-inset ring-line xl:ml-0"><div><span class="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-highlight-subtle text-highlight-fg">${ic('check',18,2)}</span><b class="block text-body-lg">All clear</b><span class="text-caption text-fg-muted">Nothing is waiting on you.</span></div></section>`:`<section class="ap-pane ${fresh?'ap-enter ':''}m-3 flex flex-col rounded-lg bg-surface-raised p-6 ring-1 ring-inset ring-line xl:ml-0" aria-label="${esc(a.id)} details">
-      <div class="flex flex-wrap items-center gap-2">${IdChip(a.id)}${StatusBadge('attention','Waiting on you')}<span class="text-caption text-fg-muted">asked ${a.ago} ago</span><div class="ml-auto flex gap-2">${Button({size:'sm','data-decline':a.id},'Decline')}${Button({variant:'primary',size:'sm',icon:'check','data-approve':a.id},'Approve')}</div></div>
+    ${!a?`<section class="ap-pane m-3 grid place-items-center rounded-lg bg-surface-raised p-6 text-center ring-1 ring-inset ring-line xl:ml-0"><div><span class="mx-auto mb-3 grid size-10 place-items-center rounded-full bg-highlight-subtle text-highlight-fg">${ic('check',18,2)}</span><b class="block text-body-lg">All clear</b><span class="text-caption text-fg-muted">Nothing is waiting on you.</span></div></section>`:`<section class="ap-pane ${fresh?'ap-enter ':''}m-3 flex flex-col rounded-lg bg-surface-raised p-6 ring-1 ring-inset ring-line xl:ml-0" aria-label="${esc(a.id)} details">
+      <div class="flex flex-wrap items-center gap-2">${IdChip(a.id)}${ro?StatusBadge('pending','Waiting on others'):StatusBadge('attention','Waiting on you')}<span class="text-caption text-fg-muted">asked ${a.ago} ago</span>${ro?'':`<div class="ml-auto flex gap-2">${Button({size:'sm','data-decline':a.id},'Decline')}${Button({variant:'primary',size:'sm',icon:'check','data-approve':a.id},'Approve')}</div>`}</div>
       <h2 class="mb-1 mt-4 text-heading">${esc(a.ttl)}</h2><p class="text-body text-fg-muted">${esc(a.why)}. <button type="button" class="lnk font-normal" data-arwhy="${a.id}">Why is this here?</button></p>
-      <div class="relative my-6 flex gap-3 rounded-lg bg-accent-subtle py-4 pl-5 pr-4 text-body ring-1 ring-inset ring-accent/25 before:absolute before:inset-y-4 before:left-0 before:w-0.5 before:rounded-xs before:bg-accent"><span class="text-accent-fg">${ic('users',16)}</span><div class="min-w-0 flex-1"><b class="block font-medium text-accent-fg">${a.k==='rule'?'One admin must approve':a.k==='tr'?'One Finance admin must approve':a.prog?'Two people must approve':'One person must approve'}</b><span class="text-fg-secondary">${esc(a.first)}</span>
+      <div class="relative my-6 flex gap-3 rounded-lg bg-accent-subtle py-4 pl-5 pr-4 text-body ring-1 ring-inset ring-accent/25 before:absolute before:inset-y-4 before:left-0 before:w-0.5 before:rounded-xs before:bg-accent"><span class="text-accent-fg">${ic('users',16)}</span><div class="min-w-0 flex-1"><b class="block font-medium text-accent-fg">${ro?esc(a.wait)+' · read-only for you':a.k==='rule'?'One admin must approve':a.k==='tr'?'One Finance admin must approve':a.prog?'Two people must approve':'One person must approve'}</b><span class="text-fg-secondary">${ro?esc(a.roWhy||a.first+' You aren’t one, so you can follow it here but not decide it.'):esc(a.first)}</span>
         ${a.prog?`<div class="mt-3 flex items-center gap-2 text-caption">${[0,1].map(i=>{const done=i<a.prog[0],you=i===a.prog[0];return `<span class="inline-flex h-7 items-center gap-1.5 rounded-full bg-surface-raised pl-1 pr-2.5 ring-1 ring-inset ${you?'ring-accent/40':'ring-line'}">${done?`<i class="grid size-5 place-items-center rounded-full bg-highlight text-white">${ic('check',12,2.4,12)}</i>`:`<i class="size-5 rounded-full border-2 border-dashed ${you?'border-accent':'border-line-strong'}"></i>`}${done?'Jonas Becker · 10:48':you?'You':'Second approver'}</span>`}).join('<i class="h-px w-4 bg-line-strong"></i>')}</div>`:''}</div></div>
       ${SectionLabel('What happens')}
       ${DataList([[a.k==='rule'?'Change':'Amount',esc(a.amt)],[a.k==='rule'||a.k==='tr'?'Asked by':'Client',esc(a.who)],[a.k==='rule'?'Rule':'Destination',esc(a.to)],['Sent via',Route([{provider:a.via}])],['Audit ID',mono(`${a.k==='rule'?'rule.update':a.k==='tr'?'balance.transfer':'payout.release'} / 7f3c-${a.id.slice(3)}`)]],{left:true})}
       ${SectionLabel('Activity','mt-6')}
       ${Timeline([TimelineItem({status:'neutral',title:`Requested by ${a.k==='rule'?'Jonas Becker':esc(a.who.split(' ·')[0])}`,subtitle:a.k==='rule'?'From the Overview alert':a.k==='tr'?'From Balances · pay-in → payout':'From the Halden client app',time:`10:${a.k==='rule'?'02':'50'}`}),
         a.id==='WD-214'?TimelineItem({title:'Approved by Jonas Becker',subtitle:'Payments ops · checked source of funds',time:'10:48'}):'',
-        TimelineItem({status:'waiting',title:'Waiting on you',subtitle:'Expires in 23 hours, then the client is notified',time:'now'})])}
+        TimelineItem({status:'waiting',title:ro?esc(a.wait):'Waiting on you',subtitle:expLine(a),time:'now'})])}
     </section>`}
   </div>`;
 }
@@ -593,6 +613,7 @@ window.sTabSet=v=>{sTab=v;rerender()};
 /* Switching tiles without a re-render: the old tile steps back, the new one reaches into the pane, the pane cross-fades. */
 const AP_INACT=['xl:mr-3','ring-1','ring-inset','ring-line','hover:bg-surface-muted','cursor-pointer'];
 window.apSet=v=>{
+  if(location.hash!=='#approvals'){apSel=v;location.hash='#approvals';return}
   const old=document.querySelector('.ap-sel'),nu=document.querySelector(`[data-ap="${v}"]`),pane=document.querySelector('.ap-pane');
   if(location.hash!=='#approvals'||!old||!nu||!pane||matchMedia('(prefers-reduced-motion: reduce)').matches){apSel=v;rerender();return}
   if(nu===old)return;
@@ -695,8 +716,8 @@ window.decideAppr=(id,v,why)=>{
   const partial=v==='ok'&&a.prog&&a.prog[0]+1<a.prog[1];
   const sub=v!=='ok'?`Declined by you${why?' · '+why:''}`:a.k==='rule'?'You · live until 12:02':partial?'You · first of two, waiting on a second approver':a.prog?`You · second approval, released to ${PV[a.via].n}`:`You · sent via ${PV[a.via].n}`;
   const commit=()=>{APPR.splice(i,1);DECIDED.unshift({status:v!=='ok'?'failed':partial?'waiting':'done',title:esc(a.ttl),subtitle:sub,time:'11:02'});DEC_N++;
-    apSel=(APPR[i]||APPR[i-1]||{}).id;window._apFresh=1;rerender();
-    document.querySelectorAll('a[data-nav=approvals] .sb-b').forEach(b=>{b.textContent=APPR.length;b.hidden=!APPR.length});
+    const m=MINE();apSel=(m[Math.min(i,m.length-1)]||{}).id;window._apFresh=1;if(a.id==='RL-07'){Object.assign(UKS,v==='ok'?{s:'live',until:'12:02',left:58}:{s:'dip'})}rerender();
+    document.querySelectorAll('a[data-nav=approvals] .sb-b').forEach(b=>{b.textContent=MINE().length;b.hidden=!MINE().length});
     toast(v!=='ok'?'Declined':partial?'Approved · 1 of 2':a.k==='rule'?'Rule change approved':'Approved',v!=='ok'?'The requester has been told.':partial?'It needs one more approver before it goes out.':a.k==='rule'?'Checkout.com is primary for UK cards until 12:02.':`${a.amt} is on its way via ${PV[a.via].n}.`,v==='ok')};
   const tile=location.hash==='#approvals'&&document.querySelector(`[data-ap="${id}"]`);
   if(!tile||matchMedia('(prefers-reduced-motion: reduce)').matches){commit();return}
@@ -713,9 +734,9 @@ window.decideAppr=(id,v,why)=>{
 window.APRULES=[
  {id:'wd-high',icon:'wallet',trig:['Amount over','€5,000'],act:'Tell the client',t:'Withdrawals over €5,000',when:'A withdrawal or payout above €5,000, any method',who:'Payments ops or Admin',n:2,exp:'24 h, then the client is told',esc:'After 4 h, to Head of payments',today:7},
  {id:'new-dest',icon:'pay',trig:['Account added in the last','30 days'],act:'Tell the client',t:'Payouts to a new account',when:'The destination was added in the last 30 days',who:'Payments ops',n:2,exp:'24 h, then the client is told',esc:'After 4 h, to Head of payments',today:3},
- {id:'refund',icon:'retry',trig:['Amount over','£1,000'],act:'Tell the requester',t:'Refunds over £1,000',when:'A refund above £1,000, or above the original payment',who:'Support lead or Payments ops',n:1,exp:'24 h',esc:'None',today:2},
- {id:'rule-live',icon:'route',trig:['Applies to','Live only'],act:'Drop the change',t:'Routing rule changes in Live',when:'Any change to a live rule, order or schedule',who:'Admin',n:1,exp:'2 h, then the change is dropped',esc:'None',today:2},
- {id:'transfer',icon:'wallet',trig:['Amount over','€0 · every transfer'],act:'Tell the requester',t:'Transfers between balances',when:'Moving money between provider balances',who:'Finance admin',n:1,exp:'8 h',esc:'After 2 h, to the CFO',today:1},
+ {id:'refund',icon:'retry',trig:['Amount over','£1,000'],act:'Tell the requester',t:'Refunds over £1,000',when:'A refund above £1,000, or above the original payment',who:'Support lead or Payments ops',n:1,exp:'24 h, then the requester is told',esc:'None',today:2},
+ {id:'rule-live',icon:'route',trig:['Applies to','Live only'],act:'Drop the change',t:'Routing rule changes in Live',when:'Any change to a live rule, order or schedule',who:'Admin',n:1,exp:'24 h, then the draft goes back to its author · Temporary changes: 15 min',esc:'None',today:2},
+ {id:'transfer',icon:'wallet',trig:['Amount over','€0 · every transfer'],act:'Tell the requester',t:'Transfers between balances',when:'Moving money between provider balances',who:'Finance admin',n:1,exp:'24 h, then the requester is told',esc:'After 2 h, to the CFO',today:1},
 ];
 const AR_MATCH={'WD-214':['new-dest','wd-high'],'WD-213':['wd-high'],'RL-07':['rule-live'],'TR-031':['transfer'],'RF-089':['refund']};
 const arRule=(r,hit)=>`<article class="${cx('relative rounded-lg p-4 ring-1 ring-inset',hit?'bg-accent-subtle ring-accent/30 before:absolute before:inset-y-4 before:left-0 before:w-0.5 before:rounded-xs before:bg-accent':'bg-surface-raised ring-line')}">

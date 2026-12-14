@@ -259,6 +259,35 @@ const SET_COLS=[
 ];
 registerCols('set',SET_COLS);
 registerViews('set',[{id:'b-attn',builtin:1,name:'Needs a look',sub:'Late or not matching',f:{st:new Set(['late','mismatch'])}},{id:'b-cards',builtin:1,name:'Card acquirers',sub:'Adyen, Checkout.com, Nuvei',f:{prov:new Set(['adyen','checkout','nuvei'])}}]);
+/* payout cover: €412.8k covers 1.4 days, so withdrawals run about €295k a day. TR-031 (€120k) is already asked for. */
+const BURN=295000;const cov=x=>((BAL.wise.avail+120000+x)/BURN).toFixed(1);
+
+/* ---------- Connect a provider: credentials → test → webhooks → send to routing ---------- */
+let CONN=null;
+const cnxHost=()=>{let h=document.getElementById('cnxHost');if(!h){h=document.createElement('div');h.id='cnxHost';document.body.appendChild(h)}return h};
+function cnxRender(){const h=cnxHost();if(!CONN){h.innerHTML='';return}const p=PV[CONN.k],S=CONN.step;
+  const step=(n,t,body,state)=>`<li class="relative pb-6 pl-10 last:pb-0"><span class="absolute left-0 top-0 grid size-7 place-items-center rounded-full text-caption font-medium ${state==='done'?'bg-highlight text-white':state==='now'?'bg-accent text-white':'bg-surface-sunken text-fg-muted'}">${state==='done'?ic('check',13,2.2,13):n}</span><b class="block text-body-lg ${state==='later'?'text-fg-muted':''}">${t}</b>${state!=='later'?`<div class="mt-2">${body}</div>`:''}</li>`;
+  const st=n=>S>n?'done':S===n?'now':'later';
+  const creds=`<div class="grid gap-3">${Label('Secret key','cnK')}${Input({id:'cnK',value:'sk_live_••••••••••••••••4f2a',readonly:true})}${Label('Webhook signing secret','cnW')}${Input({id:'cnW',value:'whsec_••••••••••••9c1e',readonly:true})}${S===1?Button({variant:'primary',size:'sm','data-cn':'test'},'Test connection'):''}</div>`;
+  const test=S===2&&CONN.busy?`<span class="flex items-center gap-2 text-caption text-fg-muted">${ic('refresh',14)}Sending a €1 test authorisation…</span>`:S>=2?`<div class="flex items-center gap-2 text-caption">${StatusBadge('positive','Authorised in 412 ms')}<span class="text-fg-muted">€1 test, voided straight away</span></div>${S===2?Button({variant:'primary',size:'sm',cls:'mt-3','data-cn':'hook'},'Set up webhooks'):''}`:'';
+  const hook=S>=3?(CONN.got?`<div class="flex items-center gap-2 text-caption">${StatusBadge('positive','Received')}<span class="font-mono text-micro text-fg-muted">payment.authorised · 11:04</span></div>`:`<div class="flex items-center gap-2 text-caption">${StatusBadge('pending','Waiting for first event')}<span class="text-fg-muted">https://hooks.switchyard.app/halden/${CONN.k}</span></div>`):'';
+  h.innerHTML=`<div class="fixed inset-0 z-40 bg-black/30" data-cn="close"></div><aside class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-surface-raised shadow-floating" role="dialog" aria-label="Connect ${p.n}">
+  <div class="flex items-center gap-3 border-b border-line px-6 py-4">${ProviderLogo(CONN.k,'lg')}<div><b class="block text-body-lg">Connect ${p.n}</b><span class="text-caption text-fg-muted">${p.t}</span></div><button type="button" class="${btn('ghost','icon-sm')} ml-auto" data-cn="close" aria-label="Close">${ic('x',16)}</button></div>
+  <ol class="flex-1 overflow-auto px-6 py-6">${step(1,'Credentials',creds,st(1))}${step(2,'Test',test,st(2))}${step(3,'Webhooks',hook,st(3))}</ol>
+  <div class="flex items-center justify-end gap-2 border-t border-line px-6 py-4">${Button({size:'sm','data-cn':'close'},'Cancel')}${Button({variant:'primary',size:'sm',icon:'route','data-cn':'send',disabled:!(S>=3&&CONN.got)},'Send to routing')}</div></aside>`}
+window.openConnect=k=>{CONN={k,step:1};cnxRender()};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-connect]');if(c){e.preventDefault();e.stopPropagation();openConnect(c.dataset.connect);return}
+  const t=e.target.closest('[data-cn]');if(!t||!CONN)return;const a=t.dataset.cn;
+  if(a==='close'){CONN=null;cnxRender();return}
+  if(a==='test'){CONN.step=2;CONN.busy=1;cnxRender();setTimeout(()=>{if(!CONN)return;CONN.busy=0;cnxRender()},900);return}
+  if(a==='hook'){CONN.step=3;CONN.got=0;cnxRender();setTimeout(()=>{if(!CONN)return;CONN.got=1;cnxRender()},1800);return}
+  if(a==='send'){const k=CONN.k,n=PV[k].n;PV[k].st='on';CONN=null;cnxRender();
+    const g=rtGroups('deposit').find(x=>x.id==='cards');const pos=g?g.rules.findIndex(r=>r.id==='uk-cards'):0;
+    rtInsert('cards',Math.max(0,pos),{id:k+'-trial',name:`${n} trial · UK cards`,c:[['Issuer country','is','GB']],a:{t:'route',s:'Split',r:[['adyen','UK',95],[k,'Default',5]]},v:'—',off:1},'deposit');
+    rtLog(`Added “${n} trial · UK cards” with a 5% split to ${n} (off until you turn it on)`);
+    pushNote(['routing','plug','accent',`Ben Carter connected ${n}. A draft rule is ready for you.`,`“${n} trial · UK cards” sends 5% of UK cards to ${n}. It’s off until you publish it.`,'11:04',1,'#routing','Open draft']);
+    toast(`${n} connected`,'A draft rule with a 5% split is in Routing. Mara Lind has been told.');location.hash='#routing'}
+},true);
 let bsTab='balances';
 window.bsTabSet=v=>{bsTab=v;rerender()};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-bstab],[data-stl-dl],[data-recalc],[data-newtr]');if(!t)return;const d=t.dataset;
@@ -266,8 +295,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-bstab],[da
   if(d.stlDl){e.stopPropagation();const x=SETT.find(y=>y.id===d.stlDl);const l=YDAY.filter(p=>p.prov===x.prov&&p.st!=='fail'&&p.st!=='abn').slice(0,x.lines);
     toastX({title:`${x.id} report ready`,body:`${fmtN(l.length)} payments · ${PV[x.prov].n} · ${dstr(x.from)}`,tone:'dl',sticky:true,actions:downloadCSV(`${x.id}-${x.prov}.csv`,['Payment','Time','Amount EUR','Fee EUR','Net EUR'],l.map(p=>[p.id,p.t,p.eur.toFixed(2),p.fee.toFixed(2),(p.eur-p.fee).toFixed(2)]))});return}
   if(d.recalc!==undefined){runJob({title:'Recalculating balances',steps:8,ms:160,body:i=>`${i} of 8 providers`,done:()=>toastX({title:'Balances up to date',body:'Calculated at 11:02 from provider reports and today’s payments.'})});return}
-  if(d.newtr!==undefined){confirmX({title:'Move money between balances',body:'Transfers between provider balances need one Finance admin to approve. Nothing moves until then.',ok:'Send for approval',
-    extra:`<div class="mt-4 grid gap-4">${Label('From','trF')}<select id="trF" class="${FIELD}">${Object.entries(BAL).filter(([k,b])=>!b.payout).map(([k,b])=>`<option>${PV[k].n} pay-in · ${b.ccy} · ${eurM(b.avail)} available</option>`).join('')}</select>${Label('To','trT')}<select id="trT" class="${FIELD}"><option>Wise payout · EUR · ${eurM(BAL.wise.avail)}</option><option>Wise payout · GBP</option></select>${Label('Amount','trA')}${Input({id:'trA',value:'100,000',inputmode:'decimal'})}${Hint('The payout balance covers 1.4 days of withdrawals. €180,000 brings it to 3 days.','mt-0')}</div>`,
+  if(d.newtr!==undefined){setTimeout(()=>{const i=document.getElementById('trA');i&&i.addEventListener('input',()=>{const o=document.getElementById('trCov');if(o)o.textContent=cov(+i.value.replace(/[^0-9.]/g,'')||0)+' days'})},30);confirmX({title:'Move money between balances',body:'Transfers between provider balances need one Finance admin to approve. Nothing moves until then.',ok:'Send for approval',
+    extra:`<div class="mt-4 grid gap-4">${Label('From','trF')}<select id="trF" class="${FIELD}">${Object.entries(BAL).filter(([k,b])=>!b.payout).map(([k,b])=>`<option>${PV[k].n} pay-in · ${b.ccy} · ${eurM(b.avail)} available</option>`).join('')}</select>${Label('To','trT')}<select id="trT" class="${FIELD}"><option>Wise payout · EUR · ${eurM(BAL.wise.avail)}</option><option>Wise payout · GBP</option></select>${Label('Amount','trA')}${Input({id:'trA',value:'352,000',inputmode:'decimal'})}${Hint(`TR-031 (€120,000) is waiting for approval. With it, cover is ${cov(0)} days. €352,000 more brings it to 3 days.`,'mt-0')}<div class="flex items-center justify-between rounded-md bg-surface-panel px-3 py-2 text-caption ring-1 ring-inset ring-line"><span class="text-fg-muted">Cover after this transfer</span><b class="font-medium tabular-nums" id="trCov">${cov(352000)} days</b></div></div>`,
     onOk:()=>{const a=(document.getElementById('trA')?.value||'100,000');TRF.unshift({id:'TR-032',from:(document.getElementById('trF')?.value||'').split(' · ').slice(0,2).join(' · '),to:'Wise payout · EUR',amt:+a.replace(/[^0-9.]/g,''),ccy:'EUR',by:'Mara Lind',d:'Today 11:02',st:'waiting',why:'Top-up for withdrawals'});bsTab='transfers';rerender();toastX({title:'Sent to Priya Natarajan',body:`€${a} moves when Finance approves it.`})}});return}
 });
 window.pvBalances=()=>{const ks=Object.keys(BAL);const tot=k=>sum(ks.map(x=>BAL[x]),b=>b[k]||0);

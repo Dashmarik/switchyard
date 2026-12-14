@@ -5,7 +5,7 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const pad=n=>String(n).padStart(2,'0');
 const EEA=['DE','FR','NL','ES','IT','PL','PT','CZ','AT','BE','IE','SE','FI','DK'];
-const ACC={adyen:['EU','UK','US'],checkout:['UK','UK-3DS','High value','VIP MID'],nuvei:['EU-2','APM','Default','Visa Direct'],truelayer:['Default'],trustly:['Default'],ebanx:['BR'],bvnk:['Default'],wise:['EUR payouts','GBP payouts']};
+const ACC={adyen:['EU','UK','US'],checkout:['UK','UK-3DS','High value','VIP MID'],nuvei:['EU-2','APM','Default','Visa Direct'],truelayer:['Default'],trustly:['Default'],ebanx:['BR'],bvnk:['Default'],wise:['EUR payouts','GBP payouts'],stripe:['Default'],paysafe:['Default'],worldpay:['Default'],yapily:['Default'],dlocal:['Default']};
 const R=(p,a,w)=>w==null?[p,a]:[p,a,w];
 const M={
 deposit:[
@@ -87,12 +87,12 @@ function act(r){
 let N=0;
 const RULE_TILE='js-rule group grid min-h-16 cursor-pointer grid-cols-[1rem_1.5rem_minmax(0,1fr)_2rem] items-center gap-x-4 gap-y-2 rounded-lg bg-surface-raised py-3 pl-3 pr-4 shadow-raised transition hover:shadow-floating data-selected:ring-2 data-selected:ring-fg md:grid-cols-[1rem_1.5rem_minmax(0,1fr)_minmax(0,1.5fr)_4.5rem_2rem] data-[test=dim]:opacity-35 data-[test=offr]:opacity-35 data-[test=miss]:opacity-75 data-[test=hit]:shadow-floating data-[test=hit]:ring-2 data-[test=hit]:ring-accent';
 const GRIP='grid h-7 w-4 place-items-center rounded-xs text-fg-muted touch-none';
-const rtile=(r,c)=>{N++;return `<div class="${RULE_TILE} ${r.off?'hatch shadow-none! ring-1 ring-inset ring-line':''}" data-id="${r.id}" data-rid="${r.id}" ${sel===r.id?'data-selected':''} ${r.locked?'data-locked':''} tabindex="0" role="listitem" aria-label="Rule ${N}: ${esc(r.name)}">
+const rtile=(r,c)=>{N++;const sh=shadowBy(c,c.rules.indexOf(r)),tmp=r.id==='uk-cards'&&tab==='deposit'&&UKS.s==='live';return `<div class="${RULE_TILE} ${r.off?'hatch shadow-none! ring-1 ring-inset ring-line':''} ${sh?'opacity-70':''}" data-id="${r.id}" data-rid="${r.id}" ${sel===r.id?'data-selected':''} ${r.locked?'data-locked':''} tabindex="0" role="listitem" aria-label="Rule ${N}: ${esc(r.name)}">
   <span class="${GRIP} ${r.locked?'cursor-default':'cursor-grab hover:bg-surface-sunken hover:text-fg'}" ${r.locked?'':'data-drag="rule"'} title="${r.locked?'Always last':'Drag to change priority'}">${ic(r.locked?'lock':'grip',15)}</span>
   <span class="js-no text-center font-mono text-micro text-fg-muted group-data-[test=hit]:font-medium group-data-[test=hit]:text-highlight-fg group-data-[test=miss]:text-danger-fg">${pad(N)}</span>
-  <div class="min-w-0"><b class="block truncate text-body-lg ${r.off?'text-fg-muted':''}">${esc(r.name)}</b><div class="mt-1 flex flex-wrap items-center gap-1">${r.c.length?r.c.map(cchip).join('<span class="text-caption text-fg-muted">and</span>'):ConditionChip(['','','Any payment'])}</div></div>
-  <div class="js-zone col-span-2 col-start-3 flex min-h-10 flex-wrap items-center gap-2 rounded-sm border-2 border-dashed border-transparent px-2 py-1 transition data-over:border-accent data-over:bg-accent-subtle md:col-span-1 md:col-start-auto ${r.off?'opacity-60':''}" data-zone="${r.id}" data-dropzone>${act(r)}</div>
-  <div class="min-w-16 text-right max-md:hidden ${''}">${r.pend?StatusBadge('pending','Awaiting approval'):r.bad?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
+  <div class="min-w-0"><b class="block truncate text-body-lg ${r.off?'text-fg-muted':''}">${esc(r.name)}</b><div class="mt-1 flex flex-wrap items-center gap-1">${r.c.length?r.c.map(cchip).join('<span class="text-caption text-fg-muted">and</span>'):ConditionChip(['','','Any payment'])}</div>${sh?`<div class="mt-1.5 flex items-center gap-1.5 text-caption text-warning-fg">${ic('alert',13,1.2,13)}Never matches · ${esc(sh.name)} above catches every payment</div>`:''}${tmp?`<div class="mt-1.5">${StatusBadge('pending','Temporary · until '+UKS.until)}</div>`:''}</div>
+  <div class="js-zone col-span-2 col-start-3 flex min-h-10 flex-wrap items-center gap-2 rounded-sm border-2 border-dashed border-transparent px-2 py-1 transition data-over:border-accent data-over:bg-accent-subtle md:col-span-1 md:col-start-auto ${r.off?'opacity-60':''}" data-zone="${r.id}" data-dropzone>${tmp?act({...r,a:{...r.a,r:[...r.a.r].reverse()}}):act(r)}</div>
+  <div class="min-w-16 text-right max-md:hidden ${''}">${r.pend?StatusBadge('pending','Awaiting approval'):r.bad&&!tmp?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
   <span class="col-start-4 row-start-1 md:col-start-auto md:row-start-auto">${Switch({checked:!r.off,'data-rtog':r.id,'aria-label':'Rule on',disabled:!!r.locked})}</span>
 </div>`};
 const FlowConnector=()=>`<div class="js-flow flex items-center gap-2 px-10 py-3 text-caption text-fg-muted" aria-hidden="true"><span class="h-px flex-1 bg-line-strong"></span>No match ${ic('down',12)}<span class="h-px flex-1 bg-line-strong"></span></div>`;
@@ -171,7 +171,7 @@ function inspector(){
   <div class="${ISEC}">${SectionLabel('Note')}<textarea class="${FIELD_SM} h-16 resize-y py-2" placeholder="Why this rule exists, for the next person" aria-label="Note">${r.id==='declined-before'?'Card already refused by Adyen today: a second Adyen try almost never passes. Added after the 18 Nov dip.':''}</textarea></div>
   <div class="flex flex-wrap gap-2 border-t border-line pt-3">${RULES.some(x=>x.id===r.id)?Button({size:'sm',icon:'sliders',href:'#rule-'+r.id},'Performance'):''}${ro?'':Button({variant:'ghost',size:'sm',icon:'copy','data-rdup':true},'Duplicate')+Button({variant:'danger',size:'sm',icon:'trash','data-rdel':true},'Delete')}</div>`;
 }
-let T={m:'Card',brand:'Visa',ic:'GB',amt:2400,ftd:false,vip:false,dec:true,ccy:'GBP'};
+let T={m:'Card',brand:'Visa',ic:'GB',amt:2400,ftd:false,vip:false,dec:true,ccy:'GBP',down:'None'};
 function tester(){
   const L=(l,el)=>`<label class="flex flex-col gap-1 text-caption text-fg-muted">${l}${el}</label>`;
   return `<div class="flex items-center justify-between"><h3 class="text-body-lg">Test a payment</h3>${XB('data-close-insp','Close panel',15)}</div>
@@ -180,7 +180,8 @@ function tester(){
     ${L('Method',fsel('',T.m,['Card','Pay-by-bank','Pix','Skrill','USDC'],'data-t="m"'))}
     ${L('Card brand',fsel('',T.brand,['Visa','Mastercard','Amex'],'data-t="brand"'))}
     ${L('Issuer or country',fsel('',T.ic,['GB','DE','FR','BR','US'],'data-t="ic"'))}
-    ${L('Amount (€)',`<input class="${FIELD_SM}" value="${T.amt}" data-t="amt">`)}</div>
+    ${L('Amount (€)',`<input class="${FIELD_SM}" value="${T.amt}" data-t="amt">`)}
+    <div class="col-span-2">${L('Provider down',fsel('',T.down,['None','Adyen','Checkout.com','TrueLayer'],'data-t="down"'))}</div></div>
   ${Checkbox({'data-tb':'dec',checked:T.dec,label:'Declined by Adyen earlier today'})}
   ${Checkbox({'data-tb':'ftd',checked:T.ftd,label:'First deposit'})}
   ${Checkbox({'data-tb':'vip',checked:T.vip,label:'VIP client'})}
@@ -209,6 +210,12 @@ function run(){
   setTimeout(()=>{const t=$('#tres');if(!t)return;
     if(!hit){t.innerHTML='';return}
     const a=hit.r.a;
+    /* a provider outage swaps the route for the Global fallback rule that names it */
+    const fb=T.down!=='None'&&a.t==='route'&&a.r.some(h=>PV[h[0]].n===T.down)?M.fallback.flatMap(c=>c.rules).find(r=>!r.off&&r.c[0]&&r.c[0][2]===T.down):null;
+    if(fb){const sp=fb.a.r.map(h=>`${PV[h[0]].n}${h[2]?' '+h[2]+'%':''}`).join(', ');
+      t.innerHTML=`<div class="mt-4 rounded-lg bg-surface-raised p-4 shadow-raised"><div class="text-caption font-medium text-warning-fg">${esc(T.down)} down · Global fallback rule ${pad(ruleNo(fb.id))}</div><b class="mt-1 block text-body-lg">${esc(sp)}</b>
+      <div class="my-2">${Route(fb.a.r.map(h=>({provider:h[0]})))}</div>
+      <span class="text-caption text-fg-muted">Would have matched ${esc(ruleLabel(hit.r.id))}. While ${esc(T.down)} is down, the fallback replaces its route for 10 minutes.</span></div>`;return}
     t.innerHTML=`<div class="mt-4 rounded-lg bg-surface-raised p-4 shadow-raised"><div class="text-caption font-medium text-highlight-fg">Matched · ${esc(hit.c.name)}</div><b class="mt-1 block text-body-lg">${esc(hit.r.name)}</b>
     <div class="my-2">${a.t==='route'?Route(a.r.map(h=>({provider:h[0]}))):StatusBadge(a.t==='decline'?'danger':'positive',a.t==='decline'?'Declined · '+a.code:a.label)}</div>
     <span class="text-caption text-fg-muted">${steps.filter(s=>s[2]==='skip').length} groups skipped · ${steps.filter(s=>s[2]==='miss').length} rules checked before it${hit.r.id==='declined-before'?' · without this rule it would have gone to Adyen again':''}</span></div>`},steps.length*170+60);
@@ -234,12 +241,13 @@ function gpanel(){const i=M[tab].findIndex(c=>c.id===gsel),c=M[tab][i],ro=!!c.lo
     ${ro?'':Button({variant:'ghost',size:'sm',icon:'plus','data-addrule':c.id},'Add rule')}</div>
   <div class="${ISEC}">${SectionLabel('Position')}<div class="flex flex-wrap items-center gap-2">${movable?`${Button({size:'sm',icon:'up','data-gmv':'-1',...(i<=(M[tab][0].id==='blocks'?1:0)?{disabled:true}:{})},'Move up')}${Button({size:'sm',icon:'down','data-gmv':'1',...(i>=last?{disabled:true}:{})},'Move down')}`:`<span class="text-caption text-fg-muted">${ro?'Always last.':'Always first: blocks run before any provider sees a payment.'}</span>`}</div></div>
   ${ro?'':`<div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">${Button({variant:'danger',size:'sm',icon:'trash','data-gdel':true,...(c.rules.length?{disabled:true}:{})},'Delete group')}${c.rules.length?`<span class="text-caption text-fg-muted">Move or delete its ${c.rules.length} rule${c.rules.length>1?'s':''} first.</span>`:''}</div>`}`}
+window.rtLog=t=>{log(t)};
 window.rtGroups=(k='deposit')=>M[k].filter(c=>!c.locked&&c.id!=='blocks'&&!c.id.startsWith('wd-review-x'));
 window.rtAddGroup=(k,name)=>{const id='g-'+Date.now().toString(36);const at=M[k].findIndex(c=>c.locked);M[k].splice(at<0?M[k].length:at,0,{id,name:name||'New group',pre:[],rules:[]});log(`Added group “${name||'New group'}”`);return id};
 window.rtInsert=(gid,pos,rule,k='deposit')=>{const c=M[k].find(x=>x.id===gid);if(!c)return;tab=k;if(rule.a.r)rule.a.r=rule.a.r.map(h=>[h[0],h[1]||(ACC[h[0]]||['Default'])[0],h[2]]);snap();c.rules.splice(Math.max(0,Math.min(pos,c.rules.length)),0,rule);sel=rule.id;mode='insp'};
 window.pgBuilder=()=>{
   const live=13;
-  return `${PageHeader({crumbs:['Routing'],title:'Routing',sub:`Live version ${live} · published 24 Nov by Mara Lind · <span id="dstate">${changes.length?`draft has ${changes.length} change${changes.length>1?'s':''}`:'no draft changes'}</span>`,
+  return `${PageHeader({crumbs:['Routing'],title:'Routing',sub:`Live version ${live}${UKS.s==='live'?' + 1 temporary change':''} · published 24 Nov by Mara Lind · <span id="dstate">${changes.length?`draft has ${changes.length} change${changes.length>1?'s':''}`:'no draft changes'}</span>`,
     actions:`${Button({icon:'flask','data-test':true},'Test a payment')}${Button({variant:'primary',icon:'plus','data-newrule':true},'New rule')}`})}
   ${Tabs(TABS.map(([k,l])=>[k,l,M[k].reduce((a,c)=>a+c.rules.length,0)]),tab,'data-btab',tab==='deposit'?'Drag to change the order':tab==='fallback'?'Only runs when a provider is down':tab==='tds'?'Decides how the card is authenticated':'Withdrawals over €5,000 wait for two approvers')}
   ${rtTip()}${bfBar()}<div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]"><div id="board" class="min-w-0">${board()}</div><aside class="${PANEL} xl:sticky xl:top-3 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-auto" id="bside" aria-label="Rule details">${side()}</aside></div>
@@ -257,7 +265,16 @@ function render(keepSide){
 }
 window.initBuilder=()=>{cbar();bfApply()};
 const flash=id=>{const el=$(`#board [data-id="${id}"]`);if(el){el.classList.add('animate-flash');setTimeout(()=>el.classList.remove('animate-flash'),900)}};
-const change=(t,fn,keepSide)=>{snap();fn();log(t);render(keepSide)};
+/* a rule can't be reached when an earlier, enabled rule in its group matches everything it matches */
+const ckey=x=>x.join('|');
+const covers=(e,l)=>e.c.every(x=>l.c.some(y=>ckey(y)===ckey(x)));
+const shadowBy=(c,i)=>{const l=c.rules[i];if(l.off||c.off)return null;for(let j=0;j<i;j++){const e=c.rules[j];if(!e.off&&covers(e,l))return e}return null};
+const shadowed=(k=tab)=>{const out=[];for(const c of M[k])c.rules.forEach((r,i)=>{const e=shadowBy(c,i);if(e)out.push({r,e,c,k})});return out};
+const allShadowed=()=>TABS.flatMap(t=>shadowed(t[0]));
+const change=(t,fn,keepSide)=>{const before=new Set(allShadowed().map(x=>x.r.id));snap();fn();const nw=allShadowed().filter(x=>!before.has(x.r.id));log(nw.length?`${t} · ${nw.map(x=>x.r.name).join(', ')} can’t be reached`:t);render(keepSide)};
+/* one number per rule: its position on the board, always with its name */
+window.ruleNo=id=>{for(const t of TABS){let n=0;for(const c of M[t[0]])for(const r of c.rules){n++;if(r.id===id)return n}}return 0};
+window.ruleLabel=id=>{const f=TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules)).find(r=>r.id===id);return f?`Rule ${pad(ruleNo(id))} · ${f.name}`:id};
 /* add a provider to the open rule's route from a menu */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-hop-add],[data-hop-pick]');if(!t)return;
   if(t.dataset.hopAdd){if(popKey()==='hop'){closePop();return}const f=findRule(t.dataset.hopAdd);if(!f)return;const used=f.r.a.r.map(h=>h[0]);
@@ -409,9 +426,27 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- review ---------- */
 function openReview(){
-  window.modal(`Publish ${changes.length} change${changes.length>1?'s':''} as version 14?`,'Rule changes in Live need one admin. Jonas Becker gets the request; it goes live when he approves.','Send for approval',()=>{hist=[];changes=[];render();toast('Version 14 sent for approval','Jonas Becker approves rule changes. Live stays on version 13 until then.',false)},
-  `<ol class="mt-3 grid max-h-40 list-decimal gap-1 overflow-auto pl-5 text-caption">${changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>
+  const sh=allShadowed(),n=sh.length;
+  const all=TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules));
+  const byName=nm=>all.find(r=>r.name===nm);
+  const vol=r=>+(String(r?.v||'0').replace(/\D/g,''))||0;
+  /* replay: one scripted line per change, naming the rule it touches */
+  const line=t=>{
+    const nm=(t.match(/“([^”]+)”/)||[])[1],r=byName(nm);
+    if(/can’t be reached/.test(t))return sh.filter(x=>t.includes(x.r.name)).map(x=>{const sp=x.r.a.s==='Split'?x.r.a.r.filter(h=>h[2]&&h[0]!==x.e.a.r?.[0]?.[0]).map(h=>` · ${PV[h[0]].n}’s ${h[2]}% split ends`).join(''):'';return `<b class="font-medium">${esc(x.r.name)}</b>: ${x.r.v} payments a day stop reaching it${sp} · fee change +€0.02 per payment`}).join('<br>');
+    if(/Swapped a provider|Reordered the route|Added .* to “|Removed .* from “/.test(t)&&r)return `<b class="font-medium">${esc(nm)}</b>: ${fmtN(Math.round(vol(r)*.9))} payments a day go to a different first provider`;
+    if(/Changed the split|to split/.test(t)&&r)return `<b class="font-medium">${esc(nm)}</b>: ${fmtN(Math.round(vol(r)*.3))} payments a day move between providers · fee change ±€0.01 per payment`;
+    if(/Turned off “/.test(t)&&r)return `<b class="font-medium">${esc(nm)}</b>: ${r.v} payments a day fall through to the next rule`;
+    if(/^Moved “/.test(t)&&r)return `<b class="font-medium">${esc(nm)}</b>: checked in a new place · no payment changes route`;
+    return 'No change to where payments go';
+  };
+  const btn=n?`Send with ${n} unreachable rule${n>1?'s':''}`:'Send for approval';
+  window.modal(`Publish ${changes.length} change${changes.length>1?'s':''} as version 14?`,'Rule changes in Live need one admin. Jonas Becker gets the request; it goes live when he approves.',btn,()=>{hist=[];changes=[];render();toast('Version 14 sent for approval','Jonas Becker approves rule changes. Live stays on version 13 until then.',false)},
+  `<ol class="mt-3 grid max-h-56 list-decimal gap-2 overflow-auto pl-5 text-caption">${changes.map(c=>`<li><span class="block text-fg">${esc(c)}</span><span class="block text-fg-secondary">${line(c)}</span></li>`).join('')}</ol>
   <div class="mt-3 rounded-md bg-surface-panel p-3 ring-1 ring-inset ring-line"><div class="mb-1 text-caption font-medium text-highlight-fg">Replay · last 7 days · 84,210 payments</div>
-  ${DataList([['Approval rate','94.2% → <b class="font-medium">94.6%</b>'],['Payments that change provider','2,318'],['Fee change','+€0.01 / payment'],['Unreachable rules','0']])}</div>`);
+  ${DataList([['Approval rate',n?'94.2% → <b class="font-medium">94.1%</b>':'94.2% → <b class="font-medium">94.6%</b>'],['Unreachable rules',n?`<b class="font-medium text-danger-fg">${n} · ${sh.map(x=>esc(x.r.name)).join(', ')}</b>`:'0']])}</div>`);
 }
 }
+
+/* every page reads a rule's number from its place on the board */
+RULES.forEach(r=>{if(ruleNo(r.id))Object.defineProperty(r,'no',{get:()=>String(ruleNo(r.id)).padStart(2,"0"),configurable:true})});

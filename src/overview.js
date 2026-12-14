@@ -8,21 +8,28 @@ window.fxMode=()=>'pixels';
 const mins=a=>/h$/.test(a)?parseFloat(a)*60:parseFloat(a);
 const KIND={wd:['withdrawal','withdrawals','wallet'],rule:['rule change','rule changes','route'],tr:['transfer','transfers','wallet'],rf:['refund','refunds','retry']};
 window.AttnCard=()=>{
-  const L=APPR,a=L[0],rest=L.slice(1);
+  const L=MINE(),inc=UKS.s!=='ok';
+  /* the incident tile follows the same states as the rule page banner */
+  const tile=inc?(()=>{const S=UKS.s,you=UKS.by==='you';
+    const head=S==='live'?`Checkout.com primary for UK cards`:`Adyen below floor · UK Visa debit at 61% since 09:40`;
+    const sub=S==='dip'?'Cascade recovered 188 of 212 on Checkout.com':S==='waiting'?(you?'You asked to make Checkout.com primary for 1 h · waiting for Jonas Becker':'Jonas Becker asked to make Checkout.com primary for 1 h · waiting for approval'):`Until ${UKS.until} · ${UKS.left||58} min left · then back to Adyen first`;
+    const acts=S==='dip'?`<button type="button" class="a-b1" data-shift>${ic('route',14)}Make Checkout.com primary · 1 h</button><a class="a-b2" href="#rule-uk-cards">Trace</a>`:S==='waiting'?`<button type="button" class="a-b1" data-apgo="${UKS.req}">${you?'View request':'Review'}</button><a class="a-b2" href="#rule-uk-cards">Trace</a>`:`<button type="button" class="a-b1" data-uks-end>End now</button><button type="button" class="a-b2" data-uks-ext>Extend 1 h</button>`;
+    return `<div class="a-card mt-auto"><div class="flex items-center justify-between text-caption"><span class="a-chip">${ic(S==='live'?'route':'alert',13.5,1,13.5)}${S==='live'?'Temporary route':'Incident'}</span><span class="a-mut">${S==='live'?'live':'since 09:40'}</span></div>
+    <h4 class="mt-3 text-body-lg">${head}</h4><p class="a-mut mt-0.5 text-caption">${sub}</p><div class="mt-4 flex flex-wrap gap-2">${acts}</div></div>`})():'';
+  const top=inc?null:L[0],rest=inc?L.filter(x=>x.id!==UKS.req):L.slice(1);
+  const card=top?(()=>{const why=(top.why||'').split(/(?<=\.)\s/)[0];return `<div class="a-card mt-auto" data-ap="${top.id}" role="button" tabindex="0">
+    <div class="flex items-center justify-between text-caption"><span class="a-chip">${ic('wallet',13.5,1,13.5)}${esc(top.id)}</span><span class="a-mut">${top.ago} ago</span></div>
+    <h4 class="mt-3 text-body-lg">${esc(top.ttl)}</h4>
+    <p class="a-mut mt-0.5 text-caption">${esc(top.sub)}${why?` · ${esc(why)}`:''}</p>
+    <div class="mt-4 flex gap-2"><button type="button" class="a-b1" data-apgo="${top.id}">Review${ic('arrow',14)}</button></div></div>`})():'';
   const cnt={};rest.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
   const mix=Object.entries(cnt).map(([k,n])=>`${n} ${KIND[k][n>1?1:0]}`).join(', ');
-  const why=(a.why||'').split(/(?<=\.)\s/)[0];
   return `<section class="attn col-span-12 xl:col-span-4" data-v="${attnLook()}" data-fx="${fxMode()}" aria-label="Needs attention">
   <div class="a-fx" aria-hidden="true"><span class="fx-o fx-o1" style="--k:0.3"><i></i></span><span class="fx-o fx-o2" style="--k:0.5"><i></i></span><span class="fx-o fx-o3" style="--k:0.7"><i></i></span><span class="fx-o fx-o4" style="--k:0.18"><i></i></span><span class="fx-o fx-o5" style="--k:0.12"><i></i></span><span class="fx-o fx-core-w" style="--k:.25"><i class="fx-core"></i></span><canvas class="fx-px"></canvas><i class="a-grain"></i></div>
-  <div class="flex items-center gap-2"><span class="a-ico">${ic('shield',15)}</span><h3 class="text-body-lg">Needs attention</h3><a href="#approvals" class="a-link ml-auto">All ${L.length} ${ic('arrow',13)}</a></div>
-  <div class="mt-4 flex items-baseline gap-3"><span class="text-display leading-none">${L.length}</span><span class="a-mut text-caption">waiting on you · avg wait 18 min</span></div>
-  <div class="a-card mt-auto" data-ap="${a.id}" role="button" tabindex="0">
-    <div class="flex items-center justify-between text-caption"><span class="a-chip">${ic('wallet',13.5,1,13.5)}${esc(a.id)}</span><span class="a-mut">${a.ago} ago</span></div>
-    <h4 class="mt-3 text-body-lg">${esc(a.ttl)}</h4>
-    <p class="a-mut mt-0.5 text-caption">${esc(a.sub)}${why?` · ${esc(why)}`:''}</p>
-    <div class="mt-4 flex gap-2"><button type="button" class="a-b1" data-approve="${a.id}">${ic('check',14)}Approve</button><button type="button" class="a-b2" data-decline="${a.id}">Decline</button></div>
-  </div>
-  ${rest.length?`<a href="#approvals" class="a-more mt-3"><span class="flex -space-x-1">${rest.slice(0,4).map(x=>`<i class="a-av">${ic(KIND[x.k][2],11)}</i>`).join('')}</span><span class="min-w-0 flex-1 truncate" title="${mix}">${rest.length} more waiting</span>${ic('arrow',14)}</a>`:''}
+  <div class="flex items-center gap-2"><span class="a-ico">${ic('shield',15)}</span><h3 class="text-body-lg">Needs attention</h3><a href="#approvals" class="a-link ml-auto">Approvals ${ic('arrow',13)}</a></div>
+  <div class="mt-4 flex items-baseline gap-3"><span class="text-display leading-none">${L.length+(inc?1:0)}</span><span class="a-mut text-caption">${inc?'1 incident · ':''}${L.length} waiting on you</span></div>
+  ${tile||card}
+  ${rest.length?`<a href="#approvals" class="a-more mt-3"><span class="flex -space-x-1">${rest.slice(0,4).map(x=>`<i class="a-av">${ic(KIND[x.k][2],11)}</i>`).join('')}</span><span class="min-w-0 flex-1 truncate" title="${mix}">${inc?`${rest.length} approvals waiting`:`${rest.length} more waiting`}</span>${ic('arrow',14)}</a>`:''}
 </section>`};
 
 /* ---------- Live payments ---------- */

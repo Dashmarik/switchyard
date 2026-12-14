@@ -73,8 +73,8 @@ window.money=money;
 const APPR=[
 {id:'WD-214',ttl:'Withdraw €18,500 to a new bank account',sub:'Withdrawal · Hannah Weiss',ago:'12m',k:'wd',amt:'€18,500.00',who:'Hannah Weiss · client since 2021',to:'DE89 •••• 3000 · added 2 days ago',via:'wise',prog:[1,2],why:'Over €5,000 and to an account added in the last 30 days',first:'Jonas Becker approved at 10:48. Your approval releases it.'},
 {id:'WD-213',ttl:'Withdraw €7,420 to card',sub:'Withdrawal · Luca Bianchi',ago:'34m',k:'wd',amt:'€7,420.00',who:'Luca Bianchi · client since 2019',to:'Visa •••• 4417 · deposited from it 31 times',via:'nuvei',prog:[0,2],why:'Over the €5,000 single-approver limit',first:'Needs two approvers. You would be the first.'},
-{id:'RL-07',ttl:'Make Checkout.com primary for UK cards',sub:'Rule change · asked by Jonas Becker',ago:'1h',k:'rule',amt:'1 hour',who:'Jonas Becker · payments ops',to:'Rule 1 · UK cards',via:'checkout',why:'Adyen approval on UK Visa debit is at 61% since 09:40',first:'Rule changes in Live need one approver from Admin.'},
-{id:'TR-031',ttl:'Move €120,000 to the Wise payout balance',sub:'Balance transfer · asked by Priya Natarajan',ago:'2h',k:'tr',amt:'€120,000.00',who:'Priya Natarajan · finance',to:'Adyen pay-in balance → Wise payout balance · EUR',via:'wise',exp:'3 h',why:'The payout balance covers 1.4 days of withdrawals. The target is 3 days',first:'Transfers between balances need one admin from Finance.'},
+{id:'RL-07',ttl:'Make Checkout.com primary for UK cards',sub:'Rule change · asked by Jonas Becker',ago:'1h',k:'rule',amt:'1 hour',who:'Jonas Becker · payments ops',to:'Rule 10 · UK cards',via:'checkout',why:'Adyen approval on UK Visa debit is at 61% since 09:40',first:'Rule changes in Live need one approver from Admin.',exp:'12 min',expTo:'the request is dropped and Jonas Becker is told',temp:1},
+{id:'TR-031',ttl:'Move €120,000 to the Wise payout balance',sub:'Balance transfer · asked by Priya Natarajan',ago:'2h',k:'tr',amt:'€120,000.00',who:'Priya Natarajan · finance',to:'Adyen pay-in balance → Wise payout balance · EUR',via:'wise',exp:'3 h',wait:'Needs a Finance admin',why:'The payout balance covers 1.4 days of withdrawals. The target is 3 days',first:'Transfers between balances need one admin from Finance.'},
 {id:'RF-089',ttl:'Refund £1,620 to Ben Carter',sub:'Refund · over the £1,000 auto-limit',ago:'1h',k:'rf',amt:'£1,620.00',who:'Ben Carter · client since 2024',to:'Apple Pay · original payment PAY-8790',via:'adyen',why:'Refunds over £1,000 need a person',first:'Support raised it from ticket #44120.'},
 ];
 window.APPR=APPR;
@@ -82,3 +82,14 @@ window.APPR=APPR;
 window.DECIDED=[{status:'done',title:'Withdraw €2,100 to Mei Tanaka',subtitle:'Auto-approved by rule',time:'10:52'},{status:'done',title:'Refund £480 to Chloe Martin',subtitle:'Mara Lind',time:'10:31'},{status:'failed',title:'Withdraw €9,000 to a new card',subtitle:'Declined by Jonas Becker · name mismatch',time:'09:58'},{status:'done',title:'Raise Nuvei daily cap to €400k',subtitle:'Mara Lind',time:'09:44'}];
 window.DEC_N=11;
 }
+
+/* the UK cards incident (Adyen below its floor): one state every page reads.
+   dip = nothing requested · waiting = a request to make Checkout.com primary is with an approver · live = Checkout.com primary until UKS.until */
+window.UKS={s:'waiting',req:'RL-07',by:'Jonas Becker',until:'12:02'};
+window.uksSet=(s,o={})=>{Object.assign(UKS,{s},o);document.dispatchEvent(new CustomEvent('uks'));window.rerender&&window.rerender()};
+/* approvals: who can act. Requests you can't decide (wrong role, or you asked) are read-only under "Waiting on others". */
+window.MINE=()=>APPR.filter(a=>!a.wait);
+window.OTHERS=()=>APPR.filter(a=>a.wait);
+/* one expiry per request type; the tile and the pane read the same value */
+window.EXP=a=>a.k==='wd'?['23 h','the client is told it was declined']:a.k==='rf'?['23 h','the requester is told']:a.k==='tr'?['3 h','Priya Natarajan is told']:a.k==='rule'&&a.temp?['12 min',`the request is dropped and ${a.byName||'Jonas Becker'} is told`]:['23 h','the draft goes back to Mara Lind'];
+window.expLine=a=>{const e=EXP(a);return `Expires in ${e[0]}, then ${e[1]}`};

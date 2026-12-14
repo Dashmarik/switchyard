@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const SCRIM='fixed inset-0 z-40 hidden items-start justify-center bg-surface-inverse/30 pt-[12vh] backdrop-blur-[2px] data-open:flex';
 document.body.insertAdjacentHTML('beforeend',`
 <div class="${SCRIM}" id="cmdS" data-scrim><div class="w-[min(35rem,92vw)] overflow-hidden rounded-lg bg-surface-raised shadow-floating" role="dialog" aria-modal="true" aria-label="Search">
-  <div class="flex items-center gap-3 border-b border-line px-5 py-4 text-fg-muted">${ic('search',16)}<input id="cmdIn" class="flex-1 bg-transparent text-body-lg font-normal text-fg outline-none placeholder:text-fg-muted" placeholder="Search payments, rules, providers…" autocomplete="off" role="combobox" aria-controls="cmdL" aria-expanded="true">${Kbd('Esc')}</div>
+  <div class="flex items-center gap-3 border-b border-line px-5 py-4 text-fg-muted">${ic('search',16)}<input id="cmdIn" class="flex-1 bg-transparent text-body-lg font-normal text-fg outline-none placeholder:text-fg-muted" placeholder="Search clients, payments, rules…" autocomplete="off" role="combobox" aria-controls="cmdL" aria-expanded="true">${Kbd('Esc')}</div>
   <div id="cmdL" role="listbox" class="max-h-[60vh] overflow-auto pb-2"></div>
   <div class="flex gap-4 border-t border-line px-4 py-2 text-caption text-fg-muted"><span>↑↓ to move</span><span>↵ to open</span><span>Esc to close</span></div></div></div>
 <div class="${SCRIM}" id="modS" data-scrim><div class="w-[min(30rem,92vw)] rounded-lg bg-surface-raised p-8 shadow-floating" role="dialog" aria-modal="true" aria-labelledby="modT"><h3 id="modT" class="mb-2 text-heading"></h3><p id="modP" class="text-body text-fg-muted"></p><div id="modX"></div><div class="mt-6 flex justify-end gap-2">${Button({'data-close':true},'Cancel')}<button type="button" class="${btn('primary')}" id="modOk"></button></div></div></div>
@@ -20,12 +20,12 @@ let modOk=null,lastFocus=null;
 function modal(t,p,ok,fn,extra=''){lastFocus=document.activeElement;$('#modT').textContent=t;$('#modP').textContent=p;$('#modX').innerHTML=extra;$('#modOk').textContent=ok;modOk=fn;open('#modS');setTimeout(()=>$('#modOk').focus(),30)}
 window.modal=modal;
 const NOTES=[
- ['payments','alert','danger','Adyen is below the approval floor','UK Visa debit at 61% since 09:40. Rule 1 is cascading to Checkout.com.','09:41',1,'#rule-uk-cards','Open rule'],
+ ['payments','alert','danger','Adyen is below the approval floor','UK Visa debit at 61% since 09:40. Rule 10 · UK cards is cascading to Checkout.com.','09:41',1,'#rule-uk-cards','Open rule'],
  ['payments','shield','accent','WD-214 is waiting on you','€18,500 withdrawal to a new bank account. Jonas Becker approved.','10:48',1,'#approvals','Review'],
  ['payments','alert','warning','Bulk refund finished with 2 failures','18 of 20 refunds sent. 2 cards had expired.','10:12',1,'#payments-refunded','See failures'],
- ['security','key','warning','Checkout.com API key expires in 3 days','Rotate it before Saturday or rule 1 loses its fallback.','09:00',0,'#providers','Rotate'],
+ ['security','key','warning','Checkout.com API key expires in 3 days','Rotate it before Saturday or Rule 10 · UK cards loses its fallback.','09:00',0,'#providers','Rotate'],
  ['security','lock','','New sign-in for Jonas Becker','Chrome on macOS, Kyiv. If this wasn’t him, revoke the session.','08:12',0,'',''],
- ['system','cal','','Trustly maintenance on Sunday','02:00–02:30 UTC. Rule 7 falls back to cards; Global fallback is ready.','Yesterday',0,'#routing','View fallback'],
+ ['system','cal','','Trustly maintenance on Sunday','02:00–02:30 UTC. Rule 15 · Pay-by-bank, EU falls back to cards; Global fallback is ready.','Yesterday',0,'#routing','View fallback'],
  ['system','clock','warning','Ebanx settlement report is late','Expected at 06:00. Reconciliation for Pix waits for it.','Yesterday',0,'',''],
  ['payments','dl','','Export ready','Payments 1–24 Nov, 41,862 rows. The link works for 7 days.','Mon',0,'',''],
  ['releases','spark','accent','New payment method: Wero','Live in Germany through Trustly. Add it in Checkout to show it to clients.','Mon',0,'#methods','Add to checkout'],
@@ -47,8 +47,16 @@ function drawNotes(){
 const closeAll=()=>{['#drawer','#cmdS','#modS','#menu'].forEach(s=>open(s,false));if(lastFocus&&document.contains(lastFocus))lastFocus.focus();lastFocus=null};
 
 /* command palette */
+/* ⌘K finds people and payments first: by name, payment ID, HM- client ID or card last 4 */
+const cmdFind=q=>{if(q.length<2)return [];const Q=q.toLowerCase().replace(/^pay-/,'');const out=[];
+  const cus=CUSTOMERS.filter(c=>c.name.toLowerCase().includes(Q)||c.id.toLowerCase()===q.toLowerCase()||c.id.toLowerCase().includes(Q)&&/\d{3}/.test(Q)||c.last4===Q).map(c=>[c,TODAY.some(p=>p.cuId===c.id&&p.st==='fail')?0:1]).sort((x,y)=>x[1]-y[1]).map(x=>x[0]).slice(0,4);
+  if(cus.length)out.push(['Clients',...cus.map(c=>{const ps=PAYS.filter(p=>p.cuId===c.id);return [ic('user',14),`${c.name} · ${c.id}`,ps[0]?'#pay-'+ps[0].id.slice(4):'#payments',`${ps.length} payment${ps.length===1?'':'s'}`]})]);
+  const ids=new Set(cus.map(c=>c.id));
+  const rank=new Map(cus.map((c,i)=>[c.id,i]));const pays=PAYS.filter(p=>ids.has(p.cuId)||p.id.toLowerCase().includes(Q)&&/\d{3}/.test(Q)||p.last4===Q).sort((a,b)=>(rank.get(a.cuId)??9)-(rank.get(b.cuId)??9)).slice(0,5);
+  if(pays.length)out.push(['Payments',...pays.map(p=>[ic('pay',14),`${p.id} · ${p.cu} · ${money(p.a,p.cur)}`,'#pay-'+p.id.slice(4),ST[p.st]?ST[p.st][1]:''])]);
+  return out.map(g=>(g.found=1,g))};
 const CMD=()=>[
- ['Rules',...RULES.slice(0,4).map(r=>[ic('route',14),`${r.name}`,'#rule-'+r.id,`rule ${r.no}`])],
+ ['Rules',...RULES.slice(0,4).map(r=>[ic('route',14),`${r.name}`,'#rule-'+r.id,`Rule ${r.no}`])],
  ['Payments',[ic('pay',14),HERO1+' · £2,400 recovered on Checkout.com','#pay-'+HERO1.slice(4),''],[ic('pay',14),HERO2+' · €3,000 stolen card, not retried','#pay-'+HERO2.slice(4),'']],
  ['Providers',...['adyen','checkout','truelayer'].map(k=>[ProviderLogo(k),PV[k].n,'#providers',PV[k].t])],
  ['Actions',[ic('route',14),'Make Checkout.com primary for UK cards · 1 h','!shift','P'],[ic('plus',14),'New routing rule','#rule-new','N'],[ic('flask',14),'Test a payment against your rules','#routing','T'],[ic('moon',14),'Switch theme · light, dark, system','!theme','']],
@@ -56,7 +64,7 @@ const CMD=()=>[
 let ci=0,citems=[];
 function renderCmd(q=''){
   q=q.toLowerCase();let h='';citems=[];
-  CMD().forEach(([g,...it])=>{const f=it.filter(x=>!q||x[1].toLowerCase().includes(q)||x[3].toLowerCase().includes(q));if(!f.length)return;h+=`<div class="px-4 pb-1 pt-3 text-caption font-medium text-fg-muted">${g}</div>`;f.forEach(x=>{const n=citems.length;h+=`<div role="option" aria-selected="${n===ci}" data-ci="${n}" class="flex h-9 cursor-pointer items-center gap-3 px-4 text-body aria-selected:bg-surface-sunken">${x[0]}<span class="truncate">${esc(x[1])}</span><span class="ml-auto whitespace-nowrap text-caption text-fg-muted">${esc(x[3])}</span></div>`;citems.push(x)})});
+  [...cmdFind(q),...CMD()].forEach(G=>{const [g,...it]=G;const f=G.found?it:it.filter(x=>!q||x[1].toLowerCase().includes(q)||x[3].toLowerCase().includes(q));if(!f.length)return;h+=`<div class="px-4 pb-1 pt-3 text-caption font-medium text-fg-muted">${g}</div>`;f.forEach(x=>{const n=citems.length;h+=`<div role="option" aria-selected="${n===ci}" data-ci="${n}" class="flex h-9 cursor-pointer items-center gap-3 px-4 text-body aria-selected:bg-surface-sunken">${x[0]}<span class="truncate">${esc(x[1])}</span><span class="ml-auto whitespace-nowrap text-caption text-fg-muted">${esc(x[3])}</span></div>`;citems.push(x)})});
   $('#cmdL').innerHTML=h||`<div class="p-8 text-center text-body text-fg-muted">Nothing matches “${esc(q)}”.</div>`;
 }
 function openCmd(){lastFocus=document.activeElement;ci=0;$('#cmdIn').value='';renderCmd();open('#cmdS');setTimeout(()=>$('#cmdIn').focus(),20)}
@@ -64,7 +72,21 @@ function runCmd(x){closeAll();if(!x)return;if(x[2]==='!shift')shift();else if(x[
 $('#cmdIn').addEventListener('input',e=>{ci=0;renderCmd(e.target.value)});
 $('#cmdIn').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){ci=Math.min(ci+1,citems.length-1);renderCmd($('#cmdIn').value);e.preventDefault()}else if(e.key==='ArrowUp'){ci=Math.max(ci-1,0);renderCmd($('#cmdIn').value);e.preventDefault()}else if(e.key==='Enter')runCmd(citems[ci])});
 
-function shift(){modal('Make Checkout.com primary for UK cards?','For the next hour, UK cards try Checkout.com first and cascade to Adyen. Rule changes in Live need one admin, so Jonas Becker gets an approval request.','Send for approval',()=>toast('Sent to Jonas Becker','Rule 1 switches as soon as he approves. It reverts at 12:02.'),`<div class="mt-4 rounded-md bg-surface-panel p-3 ring-1 ring-inset ring-line">${SectionLabel('New route for UK cards')}${Route([{provider:'checkout',account:'UK'},{provider:'adyen',account:'UK'}])}</div>${Checkbox({checked:true,label:'Revert automatically after 1 hour',cls:'mt-4'})}${Checkbox({label:'Notify #payments-ops in Slack'})}`)}
+function shift(){
+  if(UKS.s==='waiting'){apSel_go(UKS.req);return}
+  if(UKS.s==='live'){toast('Already live',`Checkout.com is primary for UK cards until ${UKS.until}.`);return}
+  modal('Make Checkout.com primary for UK cards?','For the next hour, UK cards try Checkout.com first and cascade to Adyen.','Send for approval',()=>{
+    APPR.unshift({id:'RL-08',ttl:'Make Checkout.com primary for UK cards',sub:'Rule change · asked by you',ago:'now',k:'rule',amt:'1 hour · reverts at 12:02',who:'Mara Lind · payments ops lead',to:ruleLabel('uk-cards'),via:'checkout',why:'Adyen approval on UK Visa debit is at 61% since 09:40',first:'Rule changes in Live need one approver from Admin.',temp:1,byName:'Mara Lind',wait:'Waiting on Jonas Becker (Admin)',roWhy:'You asked for this change, so someone else approves it. Jonas Becker has been notified.'});
+    uksSet('waiting',{by:'you',req:'RL-08'});
+    toast('Sent to Jonas Becker','UK cards switches as soon as he approves. It reverts at 12:02.');
+    setTimeout(()=>{const i=APPR.findIndex(x=>x.id==='RL-08');if(i<0||UKS.s!=='waiting')return;APPR.splice(i,1);DECIDED.unshift({status:'done',title:'Make Checkout.com primary for UK cards',subtitle:'Jonas Becker · live until 12:02',time:'11:03'});
+      uksSet('live',{until:'12:02',left:58});pushNote(['routing','route','accent','Jonas Becker approved your change','Checkout.com is primary for UK cards until 12:02.','11:03',1,'#rule-uk-cards','Open rule']);toast('Jonas Becker approved','Checkout.com is primary for UK cards until 12:02.')},9000)},
+  `<div class="mt-4 rounded-md bg-surface-panel p-3 ring-1 ring-inset ring-line">${SectionLabel('New route for '+ruleLabel('uk-cards'))}${Route([{provider:'checkout',account:'UK'},{provider:'adyen',account:'UK'}])}<p class="mt-2 text-caption text-fg-secondary">Checkout.com is approving <b class="font-medium">93.6%</b> of UK cards today.</p></div>
+  ${Checkbox({checked:true,label:'Revert automatically after 1 hour, at 12:02',cls:'mt-4'})}${Checkbox({label:'Notify #payments-ops in Slack'})}
+  <div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-caption text-fg-secondary">${ic('users',14)}<span id="apvTo">Goes to <b class="font-medium text-fg">Jonas Becker</b> (Admin) for approval</span><button type="button" class="lnk font-normal" data-apvchg>Change</button></div>
+  <div id="apvPick" hidden class="mt-2 grid gap-1 text-caption"><label class="flex items-center gap-2"><input type="radio" name="apv" checked> Jonas Becker · Admin · approves rules</label><label class="flex items-center gap-2 text-fg-muted"><input type="radio" name="apv" disabled> Priya Natarajan · Admin · not set up for rules</label><span class="text-fg-muted">You can’t approve your own request.</span></div>`)}
+function apSel_go(id){document.body.insertAdjacentHTML('beforeend',`<i data-apgo="${id}" hidden></i>`);const x=document.querySelector(`body>i[data-apgo="${id}"]`);x.click();x.remove()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-apvchg]')){const p=document.getElementById('apvPick');if(p)p.hidden=!p.hidden}});
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-go],[data-ptab],[data-pvtab],[data-stab],[data-mside],[data-msel],[data-meth],[data-wz],[data-strat],[data-swap],[data-approve],[data-decline],[data-ap],[data-toast],[data-shift],[data-publish],[data-cmd],[data-menu],[data-mi],[data-close],[data-tclose],[data-ci],[data-bell],[data-nclose],[data-ntab],[data-nread],[data-nprefs],[data-theme-cycle],[data-set-theme],[data-range]');

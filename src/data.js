@@ -139,6 +139,7 @@ const rf=take(T,free(p=>p.type==='Deposit'&&p.ts<NOW-3600*2&&p.mk!=='usdc'),23);
 /* hero payments, pinned */
 const h1=T.find(p=>p.st==='cas'&&p.ts>=9*3600+41*60);Object.assign(h1,{ts:9*3600+41*60+12,t:'09:41:12',cuId:'HM-20418',cu:'Oskar Lindqvist',c:'GB',mk:'card',m:'Visa debit',brand:'Visa',bin:'465858',issuer:'Barclays',last4:'4417',cardType:'debit',a:2400,ccy:'GBP',cur:'£',eur:2400*1.17,tds:'frictionless'});
 const h2=T.find(p=>p.st==='fail'&&p.r==='eu-cards'&&p.ts<10*3600&&p.prov==='adyen');Object.assign(h2,{ts:9*3600+22*60+7,t:'09:22:07',cuId:'HM-21877',cu:'Marek Novák',c:'CZ',mk:'card',m:'Mastercard debit',brand:'Mastercard',bin:'535522',issuer:'ČSOB',last4:'0381',cardType:'debit',a:3000,ccy:'EUR',cur:'€',eur:3000,route:['adyen'],prov:'adyen',code:'43',reason:'Stolen card',soft:0,note:'Card reported stolen. Cascade stopped.'});
+
 T.sort((x,y)=>y.ts-x.ts);
 
 /* ---------- yesterday: no dip, a little better ---------- */
@@ -185,6 +186,13 @@ window.dayMade=d=>MADE.has(d);window.dayCount=d=>d===0?T.length:d===-1?Y.length:
 
 window.HERO1=h1.id;window.HERO2=h2.id;
 window.PAYS=ALL;window.TODAY=T;window.YDAY=Y;window.CUSTOMERS=CUS;window.COUNTRY=COUNTRY;window.CURRENCY=CUR;window.DECL=DECL;window.NOWS=NOW;window.fmtT=fmt;
+/* the two hero clients own their IDs: whoever had that ID before moves to a new one */
+{let cid=Math.max(...CUS.map(c=>+c.id.slice(3)))+1;
+[h1,h2].forEach(h=>{const old=CUS.find(c=>c.id===h.cuId);if(!old||old.name===h.cu)return;
+  const moved={...old,id:'HM-'+(cid++)};CUS.push(moved);ALL.forEach(p=>{if(p.cuId===old.id&&p.cu!==h.cu)p.cuId=moved.id});
+  Object.assign(old,{name:h.cu,c:h.c,last4:h.last4||old.last4})});
+/* no namesakes for the hero clients, so a search for them is unambiguous */
+[h1,h2].forEach(h=>CUS.filter(c=>c.name===h.cu&&c.id!==h.cuId).forEach(c=>{const nn=c.name.split(' ')[0]+' '+(h.c==='CZ'?'Horák':'Berg');c.name=nn;ALL.forEach(p=>{if(p.cuId===c.id)p.cu=nn})}));}
 /* customer totals */
 const cmap=new Map(CUS.map(c=>[c.id,c]));ALL.forEach(p=>{const c=cmap.get(p.cuId);if(!c)return;c.n++;if(p.st==='ok'||p.st==='cas'){p.type==='Deposit'?c.dep+=p.eur:c.wd+=p.eur}});
 window.CUSMAP=cmap;
