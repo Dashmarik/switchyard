@@ -299,7 +299,7 @@ function pgPayment(id,mode){
   const rest=rule.r.filter(k=>!p.route.includes(k)).map(k=>({provider:k,outcome:'idle'}));
   const ACTS=`${Button({href:'#rule-'+p.r,icon:'route'},'Open rule')}${p.st==='ok'||cas?Button({variant:'primary',icon:'retry','data-toast':`Refund started|${money(p.a,p.cur)} goes back to ${p.cu} in 1–3 days.`},'Refund'):fail&&p.soft&&!blocked?Button({variant:'primary',icon:'retry','data-toast':`Retry sent|${p.id} goes to the next healthy provider with a new idempotency key.`},'Retry'):fail?Button({variant:'primary',icon:'shield'},'Review customer'):''}`;
   const BANNERS=`${cas?Banner({title:'Recovered by cascade',body:`${PV[p.route[0]].n} refused it with a soft decline${dip?' during the 09:40 dip':''}. ${PV[p.prov].n} approved it ${(p.ms/1000).toFixed(1)} s later; the customer saw one payment.`}):''}
-  ${fail?Banner({tone:'danger',icon:'alert',title:blocked?'Declined by a rule':p.soft?'Declined on every provider':'Hard decline, not retried',body:blocked?`${esc(p.note)}. No provider saw this payment.`:p.soft?`${esc(p.reason)}. The issuer may approve it later; you can retry it once.`:`${esc(p.reason)}. Retrying on another provider would risk a chargeback and a fraud flag.`}):''}${fail?clientMsg(p):''}`;
+  ${fail?Banner({tone:'danger',icon:'alert',title:blocked?'Declined by a rule':p.soft?(rest.length?`Declined on ${p.route.map(k=>PV[k].n).join(' and ')}`:'Declined on every provider'):'Hard decline, not retried',body:blocked?`${esc(p.note)}. No provider saw this payment.`:p.soft?`${esc(p.reason)}. The issuer may approve it later; you can retry it once.`:`${esc(p.reason)}. Retrying on another provider would risk a chargeback and a fraud flag.`}):''}${fail?clientMsg(p):''}`;
   const ROUTEBLK=`<div class="mb-4 rounded-lg bg-surface-raised p-4 shadow-raised">${blocked?payRoute(p):Route([...p.route.map((k,i)=>({provider:k,outcome:outcome(k,i)})),...(fail?rest:[])])}</div>
       ${Timeline([steps])}
       ${DataList([['Customer',`${esc(p.cu)} · <span class="font-mono text-micro">${p.cuId}</span>`],['Client since',cu?String(cu.since):'—'],['Method',esc(p.m)+(p.last4?` <span class="font-mono text-micro text-fg-muted">•${p.last4}</span>`:'')],['Issuer',esc(p.issuer||'—')],['Rule',esc(rule.name)],['In EUR',money(Math.round(p.eur*100)/100,'€')],['Fees',money(p.fee,'€')],['Payment ID',mono(p.id)]],{cls:'mt-3'})}`;
@@ -533,7 +533,7 @@ window.uksBanner=(cls='mb-3')=>{
 };
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-apgo]');if(g){e.preventDefault();e.stopPropagation();apSel=g.dataset.apgo;location.hash='#approvals';if(location.hash==='#approvals')rerender();return}
-  if(e.target.closest('[data-uks-end]')){uksSet('ok');pushNote(['routing','route','accent','UK cards is back on Adyen first','Adyen is approving 88%.','11:02',1,'#rule-uk-cards','Open rule']);toast('UK cards is back on Adyen first','Adyen is approving 88%.');return}
+  if(e.target.closest('[data-uks-end]')){uksSet('dip',{by:'',req:''});pushNote(['routing','route','warning','UK cards is back on Adyen first','Adyen is still at 61%, so the cascade is covering it again. The incident stays open.','11:02',1,'#rule-uk-cards','Open rule']);toast('UK cards is back on Adyen first','Adyen is still at 61%. The incident stays open.');return}
   if(e.target.closest('[data-uks-ext]')){uksSet('live',{until:'13:02',left:118});toast('Extended to 13:02','Checkout.com stays primary for UK cards for one more hour.');return}
 },true);
 
@@ -557,7 +557,7 @@ function pgApprovals(){
       ${SectionLabel('What happens')}
       ${DataList([[a.k==='rule'?'Change':'Amount',esc(a.amt)],[a.k==='rule'||a.k==='tr'?'Asked by':'Client',esc(a.who)],[a.k==='rule'?'Rule':'Destination',esc(a.to)],['Sent via',Route([{provider:a.via}])],['Audit ID',mono(`${a.k==='rule'?'rule.update':a.k==='tr'?'balance.transfer':'payout.release'} / 7f3c-${a.id.slice(3)}`)]],{left:true})}
       ${SectionLabel('Activity','mt-6')}
-      ${Timeline([TimelineItem({status:'neutral',title:`Requested by ${a.k==='rule'?'Jonas Becker':esc(a.who.split(' ·')[0])}`,subtitle:a.k==='rule'?'From the Overview alert':a.k==='tr'?'From Balances · pay-in → payout':'From the Halden client app',time:`10:${a.k==='rule'?'02':'50'}`}),
+      ${Timeline([TimelineItem({status:'neutral',title:`Requested by ${a.k==='rule'?'Jonas Becker':esc(a.who.split(' ·')[0])}`,subtitle:a.k==='rule'?'From the Overview alert':a.k==='tr'?'From Balances · pay-in → payout':'From the Halden client app',time:`10:${a.k==='rule'?'58':'50'}`}),
         a.id==='WD-214'?TimelineItem({title:'Approved by Jonas Becker',subtitle:'Payments ops · checked source of funds',time:'10:48'}):'',
         TimelineItem({status:'waiting',title:ro?esc(a.wait):'Waiting on you',subtitle:expLine(a),time:'now'})])}
     </section>`}

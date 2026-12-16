@@ -73,7 +73,7 @@ window.money=money;
 const APPR=[
 {id:'WD-214',ttl:'Withdraw €18,500 to a new bank account',sub:'Withdrawal · Hannah Weiss',ago:'12m',k:'wd',amt:'€18,500.00',who:'Hannah Weiss · client since 2021',to:'DE89 •••• 3000 · added 2 days ago',via:'wise',prog:[1,2],why:'Over €5,000 and to an account added in the last 30 days',first:'Jonas Becker approved at 10:48. Your approval releases it.'},
 {id:'WD-213',ttl:'Withdraw €7,420 to card',sub:'Withdrawal · Luca Bianchi',ago:'34m',k:'wd',amt:'€7,420.00',who:'Luca Bianchi · client since 2019',to:'Visa •••• 4417 · deposited from it 31 times',via:'nuvei',prog:[0,2],why:'Over the €5,000 single-approver limit',first:'Needs two approvers. You would be the first.'},
-{id:'RL-07',ttl:'Make Checkout.com primary for UK cards',sub:'Rule change · asked by Jonas Becker',ago:'1h',k:'rule',amt:'1 hour',who:'Jonas Becker · payments ops',to:'Rule 10 · UK cards',via:'checkout',why:'Adyen approval on UK Visa debit is at 61% since 09:40',first:'Rule changes in Live need one approver from Admin.',exp:'12 min',expTo:'the request is dropped and Jonas Becker is told',temp:1},
+{id:'RL-07',ttl:'Make Checkout.com primary for UK cards',sub:'Rule change · asked by Jonas Becker',ago:'3 min',k:'rule',amt:'1 hour',who:'Jonas Becker · payments ops',to:'Rule 10 · UK cards',via:'checkout',why:'Adyen approval on UK Visa debit is at 61% since 09:40',first:'Rule changes in Live need one approver from Admin.',exp:'12 min',expTo:'the request is dropped and Jonas Becker is told',temp:1},
 {id:'TR-031',ttl:'Move €120,000 to the Wise payout balance',sub:'Balance transfer · asked by Priya Natarajan',ago:'2h',k:'tr',amt:'€120,000.00',who:'Priya Natarajan · finance',to:'Adyen pay-in balance → Wise payout balance · EUR',via:'wise',exp:'3 h',wait:'Needs a Finance admin',why:'The payout balance covers 1.4 days of withdrawals. The target is 3 days',first:'Transfers between balances need one admin from Finance.'},
 {id:'RF-089',ttl:'Refund £1,620 to Ben Carter',sub:'Refund · over the £1,000 auto-limit',ago:'1h',k:'rf',amt:'£1,620.00',who:'Ben Carter · client since 2024',to:'Apple Pay · original payment PAY-8790',via:'adyen',why:'Refunds over £1,000 need a person',first:'Support raised it from ticket #44120.'},
 ];
@@ -93,3 +93,6 @@ window.OTHERS=()=>APPR.filter(a=>a.wait);
 /* one expiry per request type; the tile and the pane read the same value */
 window.EXP=a=>a.k==='wd'?['23 h','the client is told it was declined']:a.k==='rf'?['23 h','the requester is told']:a.k==='tr'?['3 h','Priya Natarajan is told']:a.k==='rule'&&a.temp?['12 min',`the request is dropped and ${a.byName||'Jonas Becker'} is told`]:['23 h','the draft goes back to Mara Lind'];
 window.expLine=a=>{const e=EXP(a);return `Expires in ${e[0]}, then ${e[1]}`};
+
+/* usability sessions: ?session=test starts with no pending request, so the participant makes the routing change themselves */
+if(/[?&]session=test/.test(location.search)){const i=APPR.findIndex(a=>a.id==='RL-07');if(i>=0)APPR.splice(i,1);UKS.s='dip';UKS.req='';UKS.by=''}
