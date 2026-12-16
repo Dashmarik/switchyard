@@ -274,19 +274,28 @@ function cnxRender(){const h=cnxHost();if(!CONN){h.innerHTML='';return}const p=P
   h.innerHTML=`<div class="fixed inset-0 z-40 bg-black/30" data-cn="close"></div><aside class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-surface-raised shadow-floating" role="dialog" aria-label="Connect ${p.n}">
   <div class="flex items-center gap-3 border-b border-line px-6 py-4">${ProviderLogo(CONN.k,'lg')}<div><b class="block text-body-lg">Connect ${p.n}</b><span class="text-caption text-fg-muted">${p.t}</span></div><button type="button" class="${btn('ghost','icon-sm')} ml-auto" data-cn="close" aria-label="Close">${ic('x',16)}</button></div>
   <ol class="flex-1 overflow-auto px-6 py-6">${step(1,'Credentials',creds,st(1))}${step(2,'Test',test,st(2))}${step(3,'Webhooks',hook,st(3))}</ol>
-  <div class="flex items-center justify-end gap-2 border-t border-line px-6 py-4">${Button({size:'sm','data-cn':'close'},'Cancel')}${Button({variant:'primary',size:'sm',icon:'route','data-cn':'send',disabled:!(S>=3&&CONN.got)},'Send to routing')}</div></aside>`}
+  <div class="border-t border-line px-6 pt-4 text-caption"><b class="block font-medium">Send to routing creates a draft rule</b><span class="text-fg-secondary">“${esc(cnTarget(CONN.k).name)}” · ${esc(cnTarget(CONN.k).what)}. It’s off until you publish it, and live rules keep their numbers.</span></div>
+  <div class="flex items-center justify-end gap-2 px-6 py-4">${Button({size:'sm','data-cn':'close'},'Cancel')}${Button({variant:'primary',size:'sm',icon:'route','data-cn':'send',disabled:!(S>=3&&CONN.got)},'Send to routing')}</div></aside>`}
+/* where a newly connected provider is tried first: only on the traffic it actually handles, as a 5% split of the current route */
+const CN_T={
+  stripe:{g:'cards',before:'uk-cards',name:'Stripe trial · UK cards',c:[['Issuer country','is','GB']],r:[['adyen','UK',95],['stripe','Default',5]],what:'5% of UK cards to Stripe'},
+  worldpay:{g:'cards',before:'uk-cards',name:'Worldpay trial · UK cards',c:[['Issuer country','is','GB']],r:[['adyen','UK',95],['worldpay','Default',5]],what:'5% of UK cards to Worldpay'},
+  paysafe:{g:'wallets',before:'ewallet',name:'Paysafe trial · Skrill',c:[['Method','is','Skrill']],r:[['nuvei','APM',95],['paysafe','Default',5]],what:'5% of Skrill deposits to Paysafe'},
+  yapily:{g:'bank',before:'ob-uk',name:'Yapily trial · Pay-by-bank UK',c:[['Country','is','GB']],r:[['truelayer','Default',95],['yapily','Default',5]],what:'5% of UK pay-by-bank to Yapily'},
+  dlocal:{g:'bank',before:'pix',name:'dLocal trial · Pix',c:[['Currency','is','BRL']],r:[['ebanx','BR',95],['dlocal','Default',5]],what:'5% of Pix deposits to dLocal'}};
+const cnTarget=k=>CN_T[k]||{g:'cards',before:'uk-cards',name:`${PV[k].n} trial`,c:[],r:[[k,'Default',100]],what:`payments to ${PV[k].n}`};
 window.openConnect=k=>{CONN={k,step:1};cnxRender()};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-connect]');if(c){e.preventDefault();e.stopPropagation();openConnect(c.dataset.connect);return}
   const t=e.target.closest('[data-cn]');if(!t||!CONN)return;const a=t.dataset.cn;
   if(a==='close'){CONN=null;cnxRender();return}
   if(a==='test'){CONN.step=2;CONN.busy=1;cnxRender();setTimeout(()=>{if(!CONN)return;CONN.busy=0;cnxRender()},900);return}
   if(a==='hook'){CONN.step=3;CONN.got=0;cnxRender();setTimeout(()=>{if(!CONN)return;CONN.got=1;cnxRender()},1800);return}
-  if(a==='send'){const k=CONN.k,n=PV[k].n;PV[k].st='on';CONN=null;cnxRender();
-    const g=rtGroups('deposit').find(x=>x.id==='cards');const pos=g?g.rules.findIndex(r=>r.id==='uk-cards'):0;
-    rtInsert('cards',Math.max(0,pos),{id:k+'-trial',name:`${n} trial · UK cards`,c:[['Issuer country','is','GB']],a:{t:'route',s:'Split',r:[['adyen','UK',95],[k,'Default',5]]},v:'—',off:1},'deposit');
-    rtLog(`Added “${n} trial · UK cards” with a 5% split to ${n} (off until you turn it on)`);
-    pushNote(['routing','plug','accent',`Ben Carter connected ${n}. A draft rule is ready for you.`,`“${n} trial · UK cards” sends 5% of UK cards to ${n}. It’s off until you publish it.`,'11:04',1,'#routing','Open draft']);
-    toast(`${n} connected`,'A draft rule with a 5% split is in Routing. Mara Lind has been told.');location.hash='#routing'}
+  if(a==='send'){const k=CONN.k,n=PV[k].n,T=cnTarget(k);PV[k].st='on';CONN=null;cnxRender();
+    const g=rtGroups('deposit').find(x=>x.id===T.g);const pos=g?Math.max(0,g.rules.findIndex(r=>r.id===T.before)):0;
+    rtInsert(T.g,pos,{id:k+'-trial',name:T.name,c:T.c,a:{t:'route',s:'Split',r:T.r},v:'—',off:1},'deposit');
+    rtLog(`Added “${T.name}” · ${T.what} (off until you turn it on)`);
+    pushNote(['routing','plug','accent',`Ben Carter connected ${n}. A draft rule is ready for you.`,`“${T.name}” sends ${T.what}. It’s off until you publish it.`,'11:04',1,'#routing','Open draft']);
+    toast(`${n} connected`,`Draft rule “${T.name}” is in Routing. Mara Lind has been told.`);location.hash='#routing'}
 },true);
 let bsTab='balances';
 window.bsTabSet=v=>{bsTab=v;rerender()};

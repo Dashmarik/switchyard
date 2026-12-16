@@ -69,6 +69,7 @@ fallback:[
 /* volumes on the tiles come from today's data where a rule exists in it */
 ['deposit','withdrawal'].forEach(t=>M[t].forEach(c=>c.rules.forEach(r=>{const n=TODAY.filter(p=>p.r===r.id).length;if(RULES.some(x=>x.id===r.id))r.v=fmtN(n);else if(r.id==='wd-name')r.v='3';else if(r.id==='wd-new')r.v='2'})));
 const TABS=[['deposit','Deposits'],['withdrawal','Withdrawals'],['tds','3-D Secure'],['fallback','Global fallback']];
+const LIVE=new Set(TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules.map(r=>r.id))));
 let gsel=null,tab='deposit',sel=null,mode='palette',changes=[],hist=[],collapsed={};
 const snap=()=>hist.push(JSON.stringify(M));
 const log=t=>{changes.push(t);};
@@ -89,7 +90,7 @@ const RULE_TILE='js-rule group grid min-h-16 cursor-pointer grid-cols-[1rem_1.5r
 const GRIP='grid h-7 w-4 place-items-center rounded-xs text-fg-muted touch-none';
 const rtile=(r,c)=>{N++;const sh=shadowBy(c,c.rules.indexOf(r)),tmp=r.id==='uk-cards'&&tab==='deposit'&&UKS.s==='live';return `<div class="${RULE_TILE} ${r.off?'hatch shadow-none! ring-1 ring-inset ring-line':''} ${sh?'opacity-70':''}" data-id="${r.id}" data-rid="${r.id}" ${sel===r.id?'data-selected':''} ${r.locked?'data-locked':''} tabindex="0" role="listitem" aria-label="Rule ${N}: ${esc(r.name)}">
   <span class="${GRIP} ${r.locked?'cursor-default':'cursor-grab hover:bg-surface-sunken hover:text-fg'}" ${r.locked?'':'data-drag="rule"'} title="${r.locked?'Always last':'Drag to change priority'}">${ic(r.locked?'lock':'grip',15)}</span>
-  <span class="js-no text-center font-mono text-micro text-fg-muted group-data-[test=hit]:font-medium group-data-[test=hit]:text-highlight-fg group-data-[test=miss]:text-danger-fg">${pad(N)}</span>
+  <span class="js-no text-center font-mono text-micro text-fg-muted group-data-[test=hit]:font-medium group-data-[test=hit]:text-highlight-fg group-data-[test=miss]:text-danger-fg">${LIVE.has(r.id)?pad(ruleNo(r.id)):'<span class="rounded-xs bg-accent-subtle px-1 py-0.5 font-sans text-accent-fg" title="Added in this draft. Gets a number when it goes live.">New</span>'}</span>
   <div class="min-w-0"><b class="block truncate text-body-lg ${r.off?'text-fg-muted':''}">${esc(r.name)}</b><div class="mt-1 flex flex-wrap items-center gap-1">${r.c.length?r.c.map(cchip).join('<span class="text-caption text-fg-muted">and</span>'):ConditionChip(['','','Any payment'])}</div>${sh?`<div class="mt-1.5 flex items-center gap-1.5 text-caption text-warning-fg">${ic('alert',13,1.2,13)}Never matches · ${esc(sh.name)} above catches every payment</div>`:''}${tmp?`<div class="mt-1.5">${StatusBadge('pending','Temporary · until '+UKS.until)}</div>`:''}</div>
   <div class="js-zone col-span-2 col-start-3 flex min-h-10 flex-wrap items-center gap-2 rounded-sm border-2 border-dashed border-transparent px-2 py-1 transition data-over:border-accent data-over:bg-accent-subtle md:col-span-1 md:col-start-auto ${r.off?'opacity-60':''}" data-zone="${r.id}" data-dropzone>${tmp?act({...r,a:{...r.a,r:[...r.a.r].reverse()}}):act(r)}</div>
   <div class="min-w-16 text-right max-md:hidden ${''}">${ED&&ED.id===r.id?StatusBadge('attention','Unsaved'):r.pend?StatusBadge('pending','Awaiting approval'):r.bad&&!tmp?`<span title="${esc(r.bad)} approval, last 15 min">${StatusBadge('danger',r.bad.replace(/^\D+/,''))}</span>`:r.off?StatusBadge('pending','Off'):`<span class="block font-mono text-micro text-fg">${r.v}</span><small class="text-caption text-fg-muted">today</small>`}</div>
@@ -156,7 +157,7 @@ function inspector(){
   const HOP='js-hop mb-2 grid grid-cols-[1rem_1.5rem_minmax(0,1.2fr)_minmax(0,1fr)_auto_1.75rem] items-center gap-2 rounded-lg bg-surface-raised p-2 shadow-raised';
   const hops=a.t==='route'?`<div class="js-hops rounded-md border-2 border-dashed border-transparent p-0.5 transition data-over:border-accent data-over:bg-accent-subtle" data-zone="${r.id}" data-dropzone>${a.r.map((h,i)=>`<div class="${HOP}" data-id="${i}"><span class="${GRIP} cursor-grab hover:bg-surface-sunken hover:text-fg" data-drag="hop">${ic('grip',14)}</span>${ProviderLogo(h[0])}${fsel('',PV[h[0]].n,Object.keys(ACC).map(k=>PV[k].n),`data-hp="${i}" aria-label="Provider"`)}${fsel('',h[1],ACC[h[0]],`data-ha="${i}" aria-label="Account"`)}${a.s==='Split'?`<span class="flex items-center gap-1 text-caption text-fg-muted"><input class="${FIELD_SM} w-12! text-right" value="${h[2]??50}" data-hw="${i}" aria-label="Share">%</span>`:'<span></span>'}${XB(`data-hdel="${i}"`,'Remove provider')}</div>`).join('')}
     ${ro?'':`<button type="button" id="hopAdd" data-hop-add="${r.id}" data-pop-anchor="hopAdd" aria-haspopup="menu" class="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-control text-caption font-medium text-fg-secondary hover:border-fg-muted hover:bg-surface-muted hover:text-fg">${ic('plus',16,1,16)}Add provider</button>`}</div>`:'';
-  return `<div class="mb-2 flex items-center justify-between"><span class="text-caption font-medium text-fg-muted">Rule ${pad(allIdx)} · ${esc(c.name)}</span>${XB('data-close-insp','Close panel',15)}</div>
+  return `<div class="mb-2 flex items-center justify-between"><span class="text-caption font-medium text-fg-muted">${LIVE.has(r.id)?'Rule '+pad(ruleNo(r.id)):'New rule'} · ${esc(c.name)}</span>${XB('data-close-insp','Close panel',15)}</div>
   <input class="w-full rounded-md border border-transparent bg-transparent px-2 py-1 -mx-2 text-heading outline-none hover:border-line focus:border-accent focus:ring-4 focus:ring-accent/20 disabled:text-fg-muted" value="${esc(r.name)}" data-rname ${ro?'disabled':''} aria-label="Rule name">
   <label class="mb-2 mt-2 flex items-center gap-2 text-caption text-fg-muted">${Switch({checked:!r.off,'data-rtog':r.id,disabled:!!ro})}${r.off?'Off · skipped':'On · checked in order'}</label>
   <div id="edSlot">${edBar()}</div>
@@ -296,8 +297,9 @@ const change=(t,fn,keepSide)=>{
   if(evInsp&&sel){if(!ED||ED.id!==sel){const f=findRule(sel);ED={id:sel,name:f&&f.r.name,M:JSON.stringify(M),sh:new Set(allShadowed().map(x=>x.r.id)),edits:[]}}fn();ED.edits.push(t);render(keepSide);if(keepSide)edBarPaint();return}
   const before=new Set(allShadowed().map(x=>x.r.id));snap();fn();const nw=allShadowed().filter(x=>!before.has(x.r.id));log(nw.length?`${t} · ${nw.map(x=>x.r.name).join(', ')} can’t be reached`:t);render(keepSide)};
 /* one number per rule: its position on the board, always with its name */
-window.ruleNo=id=>{for(const t of TABS){let n=0;for(const c of M[t[0]])for(const r of c.rules){n++;if(r.id===id)return n}}return 0};
-window.ruleLabel=id=>{const f=TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules)).find(r=>r.id===id);return f?`Rule ${pad(ruleNo(id))} · ${f.name}`:id};
+/* numbers belong to live rules only: a rule added in this draft shows "New" and shifts nothing until it's approved */
+window.ruleNo=id=>{if(!LIVE.has(id))return 0;for(const t of TABS){let n=0;for(const c of M[t[0]])for(const r of c.rules){if(!LIVE.has(r.id))continue;n++;if(r.id===id)return n}}return 0};
+window.ruleLabel=id=>{const f=TABS.flatMap(t=>M[t[0]].flatMap(c=>c.rules)).find(r=>r.id===id);return f?(ruleNo(id)?`Rule ${pad(ruleNo(id))} · ${f.name}`:`New rule · ${f.name}`):id};
 /* add a provider to the open rule's route from a menu */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-hop-add],[data-hop-pick]');if(!t)return;
   if(t.dataset.hopAdd){if(popKey()==='hop'){closePop();return}const f=findRule(t.dataset.hopAdd);if(!f)return;const used=f.r.a.r.map(h=>h[0]);
@@ -339,7 +341,7 @@ function place(e){
   let before=items.find(x=>{const b=x.getBoundingClientRect();return e.clientY<b.top+b.height/2});
   if(D.kind==='col'){const lk=list.querySelector(':scope>.js-col[data-locked]');if(!before||before===lk){before=lk}if(before){const prev=before.previousElementSibling;list.insertBefore(D.ph,prev&&prev.classList.contains('js-flow')?prev:before)}else list.appendChild(D.ph)}
   else if(before)list.insertBefore(D.ph,before);else list.appendChild(D.ph);
-  if(D.kind==='rule'){let n=0;$$('#board .js-rule:not([data-dragged]),#board .js-ph').forEach(x=>{n++;if(x.classList.contains('js-ph'))x.querySelector('.js-phn').textContent=pad(n);else x.querySelector('.js-no').textContent=pad(n)})}
+  if(D.kind==='rule'){let n=0;const dl=LIVE.has(D.id);$$('#board .js-rule:not([data-dragged]),#board .js-ph').forEach(x=>{const ph=x.classList.contains('js-ph'),live=ph?dl:LIVE.has(x.dataset.id);if(!live){if(ph)x.querySelector('.js-phn').textContent='New';return}n++;if(ph)x.querySelector('.js-phn').textContent=pad(n);else x.querySelector('.js-no').textContent=pad(n)})}
 }
 document.addEventListener('pointermove',e=>{if(!D)return;if(!D.on){if(Math.hypot(e.clientX-D.x0,e.clientY-D.y0)<5)return;startDrag(e)}place(e)});
 function endDrag(cancel){
