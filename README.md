@@ -45,6 +45,12 @@ and screens         prototype, tests     live preview,
 
 The design moved through three versions; the earlier single-file builds are kept in [`versions/`](versions) so the evolution can be compared.
 
+## Validation
+
+Two rounds of expert walkthrough with five personas found 17 issues; every high and medium one is fixed. Interviews and a usability test come next. Findings, severity and fixes: [`docs/validation.md`](docs/validation.md).
+
+For usability sessions, open the prototype with [`?session=test`](https://dashmarik.github.io/switchyard/?session=test): it starts with no pending request, so participants make the routing change themselves.
+
 ## Design tokens: one source for code and Figma
 
 `tokens/tokens.py` is the single source of truth. It writes:
@@ -95,6 +101,7 @@ src/        app shell, components (kit.js), pages, data, styles
 tokens/     token source, generated JSON and contrast report
 logos/      provider and method marks (see logos/README.md)
 scripts/    Playwright screenshot tooling
+docs/       validation findings
 versions/   earlier single-file builds (v3, v4)
 ```
 
