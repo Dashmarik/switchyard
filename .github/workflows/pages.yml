@@ -32,7 +32,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp out/switchyard-v5.html _site/index.html
+          cp out/switchyard-v6.html _site/index.html
           cp -r logos _site/logos
           cp -r versions _site/versions
       - uses: actions/configure-pages@v5

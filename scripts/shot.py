@@ -10,7 +10,7 @@ def fontcss():
             out.append(f"@font-face{{font-family:'{fam}';font-weight:{w};src:url('file://{FS}/{dirn}/files/{dirn}-latin-{w}-normal.woff2') format('woff2')}}")
     return '\n'.join(out)
 
-async def setup(p, w=1440, theme='light', h=900, page='out/switchyard-v5.html'):
+async def setup(p, w=1440, theme='light', h=900, page='out/switchyard-v6.html'):
     b = await p.chromium.launch(args=['--allow-file-access-from-files'])
     ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme=theme)
     await ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=fontcss()))

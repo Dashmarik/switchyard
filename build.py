@@ -24,7 +24,7 @@ missing = sorted(set(re.findall(r"ALIAS=\{[^}]*\}", js)[0] and re.findall(r":'([
 if missing: print('missing lucide icons:', missing)
 html = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Switchyard v5 · Payments console</title>
+<title>Switchyard v6 · Payments console</title>
 <script>try{{var t=localStorage.getItem('sy-theme');if(t&&t!=='system')document.documentElement.dataset.theme=t}}catch(e){{}};document.documentElement.dataset.actions='brand'</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -32,5 +32,5 @@ html = f'''<!DOCTYPE html>
 <body><div id="app"></div>
 <script>{js}</script>
 </body></html>'''
-(d / 'out' / 'switchyard-v5.html').write_text(html)
+(d / 'out' / 'switchyard-v6.html').write_text(html)
 print(f'css {len(css)//1024} KB · html {len(html)//1024} KB')
