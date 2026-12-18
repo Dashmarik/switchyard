@@ -123,7 +123,7 @@ window.ConditionChip=([f,o,v])=>`<span class="inline-flex h-6 max-w-full items-c
 
 /* HourBars({ values: 24 × ok|fail|attention|warning|future }) */
 const HB={ok:'bg-fg-secondary',fail:'bg-danger',attention:'bg-highlight',warning:'bg-warning',future:'bg-surface-sunken'};
-window.HourBars=v=>`<span class="flex h-4 items-center gap-0.5" role="img" aria-label="Last 24 hours: ${v.filter(x=>x==='fail').length} hours with failures">${v.map(x=>`<i class="h-4 w-1 rounded-xs ${HB[x]}"></i>`).join('')}</span>`;
+window.HourBars=v=>`<span class="inline-grid grid-flow-col grid-rows-3 gap-px" role="img" aria-label="Last 24 hours: ${v.filter(x=>x==='fail').length} hours with failures">${v.map((x,i)=>[0,1,2].map(r=>`<i class="block size-1.5 rounded-[1px] ${HB[x]}" style="${x==='future'||x==='none'?'':(r===0&&x==='ok'&&(i*7)%5===0)?'opacity:.45':''}"></i>`).join('')).join('')}</span>`;
 
 /* ------------------------------------------------------------------
    Route — the signature. hops: [{ provider, account?, outcome, share? }]

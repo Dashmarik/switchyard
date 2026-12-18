@@ -106,7 +106,7 @@ window.logo=logo;
 
 /* ---------- overview ---------- */
 /* 5-row rule: the four biggest providers, the rest summed into one row */
-const OVP=[['Pix, Trustly, BVNK',TODAY.filter(p=>['ebanx','trustly','bvnk'].includes(p.prov)).length,'others'],...['truelayer','nuvei','checkout','adyen'].map(k=>[PV[k].n,TODAY.filter(p=>p.prov===k).length,k])];
+const OVP=[['Pix, Trustly, BVNK',TODAY.filter(p=>['ebanx','trustly','bvnk'].includes(p.prov)).length,'others'],...['truelayer','nuvei','checkout','adyen'].map(k=>[PV[k].n,TODAY.filter(p=>p.prov===k).length,k])];window.OVP=OVP;
 const LEG={fg:'bg-fg',acc:'bg-highlight',red:'bg-danger',exp:'border-2 border-fg-muted'};
 const legend=items=>`<div class="flex flex-wrap gap-3 text-caption text-fg-muted">${items.map(([l,c])=>`<span class="flex items-center gap-1"><i class="size-2 rounded-full ${LEG[c]}"></i>${l}</span>`).join('')}</div>`;
 const AppCard=(a,i,active)=>`<div class="${cx('mb-3 rounded-lg p-4',active?'ap-sel':'xl:mr-3 ring-1 ring-inset ring-line hover:bg-surface-muted cursor-pointer')}" ${i!=null?`data-ap="${a.id}" role="button" tabindex="0" aria-current="${active}"`:''}>
@@ -124,7 +124,7 @@ function pgOverview(){
   return `${PageHeader({crumbs:['Overview'],title:'Overview',sub:P?`${dayLbl(-(P.N-1),1)} – Wed 25 Nov · live at 11:02`:'Wednesday, 25 November · 11:02',actions:`${Segmented([['t','Today'],['7','7 days'],['30','30 days']],window.OVR||'t','data-ovr')}${Button({icon:'layout','data-wcust':true,'aria-pressed':String(!!window.WEDIT)},window.WEDIT?'Done':'Customise')}${Button({variant:'primary',href:'#rule-new',icon:'plus'},'New rule')}`})}
   <div class="mb-4 grid grid-cols-12 gap-4">
   <section class="${PANEL} col-span-12 xl:col-span-8">
-    ${PanelHead('Approval rate',{extra:legend([['Approved','fg'],['Recovered','acc'],['Declined','red'],['Expected','exp']]),actions:`${Segmented([['ridge',ic('sliders',15),'By provider'],['rate',ic('route',15),'Rate']],'ridge','','ovView','sm')}${A('#payments','All payments')}`})}
+    ${PanelHead('Approval rate',{extra:legend([['Approved','fg'],['Recovered','acc'],['Declined','red'],['Expected','exp']]),actions:`${Segmented([['ridge',ic('sliders',15),'By provider'],['rate',ic('route',15),'Rate'],['pixels',ic('grid',15),'Pixels']],window.ovV||'ridge','','ovView','sm')}${A('#payments','All payments')}`})}
     <div class="flex flex-wrap items-end gap-x-10 gap-y-5">
       <div class="flex flex-wrap items-end gap-x-5 gap-y-2"><span class="text-display leading-none tabular-nums">${P?(hero.rate*100).toFixed(1):`<span data-ovc="rate">${(hero.rate*100).toFixed(1)}</span>`}<span class="text-heading">%</span></span><div class="pb-1"><div class="flex items-center gap-2">${Math.abs(hero.delta)<.05?`<span class="inline-flex items-center gap-1 rounded-xs bg-surface-sunken px-2 py-0.5 font-mono text-micro text-fg-secondary">± 0.0 pt</span>`:`<span class="inline-flex items-center gap-1 rounded-xs ${hero.delta<0?'bg-danger-subtle text-danger-fg':'bg-highlight-subtle text-highlight-fg'} px-2 py-0.5 font-mono text-micro">${ic(hero.delta<0?'down':'up',13.5,1.5,13.5)}${Math.abs(hero.delta).toFixed(1)} pt</span>`}<span class="text-caption text-fg-muted">${hero.vs}</span></div>
         <p class="mt-1.5 text-caption text-fg-muted">${hero.line}</p></div></div>
@@ -172,6 +172,19 @@ function drawOverview(){
         if(k==='adyen'&&L>20){[9.67,10,10.25,10.6].forEach((h,j)=>{g+=`<circle cx="${X(h)}" cy="${base-f(h)*amp}" r="${j?2.6:3.4}" fill="var(--color-danger)"/>`});g+=tag('var(--color-danger)','var(--color-danger-fg)','Approving 61% since 09:40')}
         if(k==='checkout'&&L>20){[9.8,10.1,10.4,10.75].forEach(h=>{g+=`<circle cx="${X(h)}" cy="${base-f(h)*amp}" r="2.6" fill="var(--color-highlight)"/>`});g+=tag('var(--color-highlight)','var(--color-highlight-fg)','188 recovered here')}
       });
+    }else if(v==='pixels'){
+      /* one row of squares per provider, one column per 15 minutes: colour says health, density says volume */
+      const rows=OVP.length,step=.25,cols=24/step,cs=cw/cols,gap=Math.max(1,cs*.18),sz=cs-gap,rpr=Math.max(2,Math.floor((ch/rows-6)/cs)),rh=rpr*cs;
+      const rate=(k,h)=>k==='adyen'?(h<9.67?.918:.61):k==='checkout'?(h>9.67?.952:.946):k==='nuvei'?.892:k==='truelayer'?.962:.93;
+      const vol=(i,h)=>Math.max(.06,Math.exp(-((h-10)**2)/18)*.9+Math.exp(-((h-19)**2)/10)*.55+.08+.06*Math.sin(h*7.3+i*2));
+      const hs=(a)=>{let x=Math.sin(a*12.9898)*43758.5453;return x-Math.floor(x)};
+      OVP.forEach(([n,cnt,k],i)=>{const top=T+i*(ch/rows)+3;
+        for(let c=0;c<cols;c++){const h=c*step,past=h<=now,r=rate(k,h),vv=Math.min(1,vol(i,h)/1.05);
+          const tone=r<.75?'var(--color-danger)':(k==='checkout'&&h>9.67&&h<=now)?'var(--color-highlight)':'var(--color-accent)';
+          for(let y=0;y<rpr;y++){const lit=past&&hs(i*997+c*31+y*7)<.25+vv*.8;const o=!past?.08:lit?(.45+.55*vv):.12;
+            g+=`<rect x="${(L+c*cs).toFixed(1)}" y="${(top+y*cs).toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" rx="${(sz*.18).toFixed(1)}" fill="${past?tone:'var(--color-fg-muted)'}" opacity="${o.toFixed(2)}"/>`}}
+        if(L>20)g+=`<text x="0" y="${top+rh/2-2}" font-size="12" fill="var(--color-fg-secondary)" font-family="${SANS}">${n}</text><text x="0" y="${top+rh/2+12}" font-size="11" fill="${k==='adyen'?'var(--color-danger-fg)':'var(--color-fg-muted)'}" font-family="${MONO}">${(rate(k,now)*100).toFixed(1)}%</text>`;
+      });
     }else{
       const Y=p=>T+(1-(p-.55)/.45)*ch;
       [.6,.7,.8,.9,1].forEach(p=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--color-line)"/>${L>20?`<text x="${L-8}" y="${Y(p)+4}" font-size="11" text-anchor="end" fill="var(--color-fg-muted)" font-family="${MONO}">${Math.round(p*100)}%</text>`:''}`});
@@ -188,7 +201,7 @@ function drawOverview(){
     const tg=s.querySelectorAll('g.ovtag');if(tg.length){const w=Math.ceil(Math.max(...[...tg].map(t=>t.querySelector('text').getComputedTextLength())))+28;tg.forEach(t=>t.querySelector('rect').setAttribute('width',w))}
   };
   const ro=new ResizeObserver(draw);ro.observe(s);window._ro=ro;
-  document.querySelectorAll('#ovView button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#ovView button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+  document.querySelectorAll('#ovView button').forEach(b=>b.onclick=()=>{window.ovV=b.dataset.v;document.querySelectorAll('#ovView button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
 }
 
 /* ---------- payments ---------- */
