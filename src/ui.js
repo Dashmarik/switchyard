@@ -47,7 +47,7 @@ function drawNotes(){
 const closeAll=()=>{['#drawer','#cmdS','#modS','#menu'].forEach(s=>open(s,false));if(lastFocus&&document.contains(lastFocus))lastFocus.focus();lastFocus=null};
 
 /* command palette */
-/* ⌘K finds people and payments first: by name, payment ID, HM- client ID or card last 4 */
+/* ⌘K finds people and payments first: by name, payment ID, DV- client ID or card last 4 */
 const cmdFind=q=>{if(q.length<2)return [];const Q=q.toLowerCase().replace(/^pay-/,'');const out=[];
   const cus=CUSTOMERS.filter(c=>c.name.toLowerCase().includes(Q)||c.id.toLowerCase()===q.toLowerCase()||c.id.toLowerCase().includes(Q)&&/\d{3}/.test(Q)||c.last4===Q).map(c=>[c,TODAY.some(p=>p.cuId===c.id&&p.st==='fail')?0:1]).sort((x,y)=>x[1]-y[1]).map(x=>x[0]).slice(0,4);
   if(cus.length)out.push(['Clients',...cus.map(c=>{const ps=PAYS.filter(p=>p.cuId===c.id);return [ic('user',14),`${c.name} · ${c.id}`,ps[0]?'#pay-'+ps[0].id.slice(4):'#payments',`${ps.length} payment${ps.length===1?'':'s'}`]})]);

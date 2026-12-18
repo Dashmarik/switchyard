@@ -2,12 +2,12 @@
 
 [![Pages](https://github.com/Dashmarik/switchyard/actions/workflows/pages.yml/badge.svg)](https://github.com/Dashmarik/switchyard/actions/workflows/pages.yml) [![Screens](https://github.com/Dashmarik/switchyard/actions/workflows/screens.yml/badge.svg)](https://github.com/Dashmarik/switchyard/actions/workflows/screens.yml)
 
-**A payments orchestration console for Halden Markets, a fictional online broker.**
+**A payments orchestration console for Dovizia, a fictional online broker.**
 Self-initiated design concept by Daria — product design, design system and a working prototype, built end to end with Figma, Claude and GitHub.
 
 **Live prototype:** https://dashmarik.github.io/switchyard/
 
-> Switchyard and Halden Markets are invented. The domain is not: routing rules, soft and hard decline codes, cascades with fresh idempotency keys, 3-D Secure, settlement cut-offs and two-person approval for withdrawals all work the way a real payments team would expect. All data is sample data.
+> Switchyard and Dovizia are invented. The domain is not: routing rules, soft and hard decline codes, cascades with fresh idempotency keys, 3-D Secure, settlement cut-offs and two-person approval for withdrawals all work the way a real payments team would expect. All data is sample data.
 
 ---
 

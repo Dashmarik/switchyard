@@ -75,7 +75,7 @@ let cid=20418;
 for(const [c,[fn,ln]] of Object.entries(NAMES)){
   const n={GB:1500,DE:380,FR:300,NL:240,PL:220,BR:520,PT:90,ES:160,IT:150,SE:140,CZ:110,IE:110,AT:70,BE:70}[c];
   byCountry[c]=[];
-  for(let i=0;i<n;i++){const iss=pick(ISS[c]);const cu={id:'HM-'+(cid++),name:`${pick(fn)} ${pick(ln)}`,c,since:2017+Math.floor(R()*9),iss,last4:String(1000+Math.floor(R()*9000)),bank:BANKS[c]?pick(BANKS[c]):'',risk:R()<.03?'high':R()<.15?'medium':'low',dep:0,wd:0,n:0};CUS.push(cu);byCountry[c].push(cu)}
+  for(let i=0;i<n;i++){const iss=pick(ISS[c]);const cu={id:'DV-'+(cid++),name:`${pick(fn)} ${pick(ln)}`,c,since:2017+Math.floor(R()*9),iss,last4:String(1000+Math.floor(R()*9000)),bank:BANKS[c]?pick(BANKS[c]):'',risk:R()<.03?'high':R()<.15?'medium':'low',dep:0,wd:0,n:0};CUS.push(cu);byCountry[c].push(cu)}
 }
 /* a few whales so "top customers" means something */
 Object.values(byCountry).forEach(l=>l.slice(0,Math.ceil(l.length*.02)).forEach(c=>c.whale=1));const WHALES=CUS.filter(c=>c.whale);
@@ -137,8 +137,8 @@ const fl=take(T,free(p=>true),512-preFail);fl.forEach((p,i)=>fail(p));mark(fl);
 const rf=take(T,free(p=>p.type==='Deposit'&&p.ts<NOW-3600*2&&p.mk!=='usdc'),23);rf.forEach(p=>{p.st='ref';p.note='Refunded by ops'});mark(rf);
 
 /* hero payments, pinned */
-const h1=T.find(p=>p.st==='cas'&&p.ts>=9*3600+41*60);Object.assign(h1,{ts:9*3600+41*60+12,t:'09:41:12',cuId:'HM-20418',cu:'Oskar Lindqvist',c:'GB',mk:'card',m:'Visa debit',brand:'Visa',bin:'465858',issuer:'Barclays',last4:'4417',cardType:'debit',a:2400,ccy:'GBP',cur:'£',eur:2400*1.17,tds:'frictionless'});
-const h2=T.find(p=>p.st==='fail'&&p.r==='eu-cards'&&p.ts<10*3600&&p.prov==='adyen');Object.assign(h2,{ts:9*3600+22*60+7,t:'09:22:07',cuId:'HM-21877',cu:'Marek Novák',c:'CZ',mk:'card',m:'Mastercard debit',brand:'Mastercard',bin:'535522',issuer:'ČSOB',last4:'0381',cardType:'debit',a:3000,ccy:'EUR',cur:'€',eur:3000,route:['adyen'],prov:'adyen',code:'43',reason:'Stolen card',soft:0,note:'Card reported stolen. Cascade stopped.'});
+const h1=T.find(p=>p.st==='cas'&&p.ts>=9*3600+41*60);Object.assign(h1,{ts:9*3600+41*60+12,t:'09:41:12',cuId:'DV-20418',cu:'Oskar Lindqvist',c:'GB',mk:'card',m:'Visa debit',brand:'Visa',bin:'465858',issuer:'Barclays',last4:'4417',cardType:'debit',a:2400,ccy:'GBP',cur:'£',eur:2400*1.17,tds:'frictionless'});
+const h2=T.find(p=>p.st==='fail'&&p.r==='eu-cards'&&p.ts<10*3600&&p.prov==='adyen');Object.assign(h2,{ts:9*3600+22*60+7,t:'09:22:07',cuId:'DV-21877',cu:'Marek Novák',c:'CZ',mk:'card',m:'Mastercard debit',brand:'Mastercard',bin:'535522',issuer:'ČSOB',last4:'0381',cardType:'debit',a:3000,ccy:'EUR',cur:'€',eur:3000,route:['adyen'],prov:'adyen',code:'43',reason:'Stolen card',soft:0,note:'Card reported stolen. Cascade stopped.'});
 
 T.sort((x,y)=>y.ts-x.ts);
 
@@ -189,7 +189,7 @@ window.PAYS=ALL;window.TODAY=T;window.YDAY=Y;window.CUSTOMERS=CUS;window.COUNTRY
 /* the two hero clients own their IDs: whoever had that ID before moves to a new one */
 {let cid=Math.max(...CUS.map(c=>+c.id.slice(3)))+1;
 [h1,h2].forEach(h=>{const old=CUS.find(c=>c.id===h.cuId);if(!old||old.name===h.cu)return;
-  const moved={...old,id:'HM-'+(cid++)};CUS.push(moved);ALL.forEach(p=>{if(p.cuId===old.id&&p.cu!==h.cu)p.cuId=moved.id});
+  const moved={...old,id:'DV-'+(cid++)};CUS.push(moved);ALL.forEach(p=>{if(p.cuId===old.id&&p.cu!==h.cu)p.cuId=moved.id});
   Object.assign(old,{name:h.cu,c:h.c,last4:h.last4||old.last4})});
 /* no namesakes for the hero clients, so a search for them is unambiguous */
 [h1,h2].forEach(h=>CUS.filter(c=>c.name===h.cu&&c.id!==h.cuId).forEach(c=>{const nn=c.name.split(' ')[0]+' '+(h.c==='CZ'?'Horák':'Berg');c.name=nn;ALL.forEach(p=>{if(p.cuId===c.id)p.cu=nn})}));}

@@ -31,7 +31,7 @@ function shell(){
   <div class="sb-scrim" data-sb-close></div>
   <aside class="sb" id="sb" aria-label="Primary">
     <div class="sb-top"><button type="button" class="sb-tgl" data-sb-toggle aria-expanded="true" aria-label="Collapse sidebar" title="Toggle sidebar  [">${ic('panel')}</button></div>
-    <button type="button" class="sb-ws" title="Switch workspace" aria-label="Workspace: Halden Markets. Switch workspace" data-toast="Halden Markets|This is the only workspace you belong to."><span class="sb-av">H</span><span class="sb-meta"><b>Halden Markets</b><small><i></i>Live · EUR</small></span><span class="sb-chev">${ic('updown',16,1,16)}</span></button>
+    <button type="button" class="sb-ws" title="Switch workspace" aria-label="Workspace: Dovizia. Switch workspace" data-toast="Dovizia|This is the only workspace you belong to."><span class="sb-av">D</span><span class="sb-meta"><b>Dovizia</b><small><i></i>Live · EUR</small></span><span class="sb-chev">${ic('updown',16,1,16)}</span></button>
     <button type="button" data-cmd class="sb-search" title="Search  ⌘K">${ic('search')}<span class="sb-l">Search</span>${Kbd('⌘K')}</button>
     ${SbSec('Workspace')}
     ${SbItem({id:'overview',icon:'grid',label:'Overview'})}
@@ -271,7 +271,7 @@ function pgPayment(id,mode){
   const amt=`${p.type.toLowerCase()} ${money(p.a,p.cur)}`;const meth=p.last4?`${p.m} · BIN ${p.bin} (${p.c}) · •${p.last4}`:`${p.m}${p.issuer?' · '+p.issuer:''}`;
   const key=p.id.slice(-4);const dip=cas&&p.r==='uk-cards'&&p.day===0&&p.ts>=9*3600+40*60;
   const logL=[['I',`payment ${p.id} created · ${amt} · ${meth}`]];
-  if(blocked){logL.push(['E',`rule "${rule.name}" matched · declined before routing · ${p.code}`],['I','webhook '+(p.type==='Deposit'?'deposit':'payout')+'.failed → halden-backoffice 200'])}
+  if(blocked){logL.push(['E',`rule "${rule.name}" matched · declined before routing · ${p.code}`],['I','webhook '+(p.type==='Deposit'?'deposit':'payout')+'.failed → dovizia-backoffice 200'])}
   else{logL.push(['I',`rule ${rule.no} "${rule.name}" (${rule.id}) matched · ${rule.s.toLowerCase()} ${rule.r.join(' → ')}`]);
     p.route.forEach((k,i)=>{const last=i===p.route.length-1;logL.push(['I',`attempt ${i+1} ${k} · idem key ${key}-a${i+1}${p.tds!=='—'?' · 3DS '+p.tds:''}`]);
       if(!last||fail){const soft=!last||p.soft;logL.push([soft?'W':'E',`attempt ${i+1} ${k} · refused · ${(last?p.code:'05')} ${(last?p.reason:'Do not honour').toLowerCase().replace(/ /g,'_')} · ${soft?'soft':'hard'} · ${Math.round(p.ms*.6)} ms`]);
@@ -283,7 +283,7 @@ function pgPayment(id,mode){
     if(p.st==='pend')logL.push(['I',p.note.toLowerCase()]);
     if(p.st==='abn')logL.push(['W',p.note.toLowerCase()+' · expired after 15 min']);
     if(p.st==='ref')logL.push(['I',`refund ${money(p.a,p.cur)} sent · ${p.note.toLowerCase()}`]);
-    if(p.st!=='pend')logL.push(['I',`webhook ${p.type==='Deposit'?'deposit':'payout'}.${p.st==='fail'||p.st==='abn'?'failed':p.st==='ref'?'refunded':'succeeded'} → halden-backoffice 200`]);}
+    if(p.st!=='pend')logL.push(['I',`webhook ${p.type==='Deposit'?'deposit':'payout'}.${p.st==='fail'||p.st==='abn'?'failed':p.st==='ref'?'refunded':'succeeded'} → dovizia-backoffice 200`]);}
   const t0=p.t;let sec=Number(t0.slice(6)),mm=Number(t0.slice(3,5));
   const LV={I:['INFO','text-fg-muted'],W:['WARN','text-warning-fg'],E:['ERROR','text-danger-fg']};
   const logs=logL.map(([lv,tx],i)=>{const s=(sec+i*0.21);const ts=`${t0.slice(0,3)}${String(Math.min(59,mm+Math.floor(s/60))).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}.${String(Math.floor((s%1)*1000)).padStart(3,'0')}`;
@@ -496,7 +496,7 @@ const METH=[
 ];
 function pgMethods(){
   const meter=(l,v,n,a)=>`<div class="mb-1 mt-3 flex justify-between text-caption"><span>${l}</span><span class="font-mono text-micro">${v}% completed · ${n}</span></div><div class="h-1.5 overflow-hidden rounded-xs bg-surface-sunken"><i class="block h-full rounded-xs ${a?'bg-fg-muted':'bg-highlight'}" style="width:${v}%"></i></div>`;
-  return `${PageHeader({crumbs:['Checkout'],title:'Checkout',sub:'What clients see in the Halden cashier · 14 methods across 9 countries',actions:`${Button({variant:'ghost'},'Discard')}${Button({variant:'primary',icon:'check','data-toast':'Checkout published|Clients see the new order on their next visit.'},'Publish')}`})}
+  return `${PageHeader({crumbs:['Checkout'],title:'Checkout',sub:'What clients see in the Dovizia cashier · 14 methods across 9 countries',actions:`${Button({variant:'ghost'},'Discard')}${Button({variant:'primary',icon:'check','data-toast':'Checkout published|Clients see the new order on their next visit.'},'Publish')}`})}
   ${Tabs([['methods','Methods and order'],['appearance','Appearance']],window.ckTab||'methods','data-cktab')}
   ${window.ckTab==='appearance'?ckAppearance():`<div class="grid grid-cols-12 gap-4">
     <div class="col-span-12 grid content-start gap-4 xl:col-span-7">
@@ -512,7 +512,7 @@ function pgMethods(){
         ${Hint('B is ahead by 2.2 points. 3 more days for a confident result.')}</section>
     </div>
     <div class="col-span-12 xl:col-span-5"><section class="${PANEL} sticky top-4">${PanelHead('Preview',{extra:'<span class="text-caption text-fg-muted">Client view · UK</span>'})}
-      <div class="mx-auto max-w-sm rounded-lg bg-surface-raised p-6 shadow-floating"><h4 class="text-heading">${mSide==='deposit'?'Add funds':'Withdraw'}</h4><div class="text-caption text-fg-muted">Halden Markets · account <span class="font-mono text-micro">HM-20418</span></div>
+      <div class="mx-auto max-w-sm rounded-lg bg-surface-raised p-6 shadow-floating"><h4 class="text-heading">${mSide==='deposit'?'Add funds':'Withdraw'}</h4><div class="text-caption text-fg-muted">Dovizia · account <span class="font-mono text-micro">DV-20418</span></div>
         <div class="mb-3 mt-4 flex h-12 items-center justify-between rounded-md bg-surface-sunken px-4 text-heading font-light tabular-nums">${mSide==='deposit'?'1,000':'750'}<small class="text-body text-fg-muted">GBP</small></div>
         <div class="mb-3 grid grid-cols-3 gap-2">${['250','1,000','2,500'].map(a=>`<button type="button" aria-pressed="${a==='1,000'}" class="h-10 rounded-md bg-surface-muted text-body ring-1 ring-inset ring-line aria-pressed:bg-surface-raised aria-pressed:ring-fg">£${a}</button>`).join('')}</div>
         ${SectionLabel('Pay with')}
@@ -557,7 +557,7 @@ function pgApprovals(){
       ${SectionLabel('What happens')}
       ${DataList([[a.k==='rule'?'Change':'Amount',esc(a.amt)],[a.k==='rule'||a.k==='tr'?'Asked by':'Client',esc(a.who)],[a.k==='rule'?'Rule':'Destination',esc(a.to)],['Sent via',Route([{provider:a.via}])],['Audit ID',mono(`${a.k==='rule'?'rule.update':a.k==='tr'?'balance.transfer':'payout.release'} / 7f3c-${a.id.slice(3)}`)]],{left:true})}
       ${SectionLabel('Activity','mt-6')}
-      ${Timeline([TimelineItem({status:'neutral',title:`Requested by ${a.k==='rule'?'Jonas Becker':esc(a.who.split(' ·')[0])}`,subtitle:a.k==='rule'?'From the Overview alert':a.k==='tr'?'From Balances · pay-in → payout':'From the Halden client app',time:`10:${a.k==='rule'?'58':'50'}`}),
+      ${Timeline([TimelineItem({status:'neutral',title:`Requested by ${a.k==='rule'?'Jonas Becker':esc(a.who.split(' ·')[0])}`,subtitle:a.k==='rule'?'From the Overview alert':a.k==='tr'?'From Balances · pay-in → payout':'From the Dovizia client app',time:`10:${a.k==='rule'?'58':'50'}`}),
         a.id==='WD-214'?TimelineItem({title:'Approved by Jonas Becker',subtitle:'Payments ops · checked source of funds',time:'10:48'}):'',
         TimelineItem({status:'waiting',title:ro?esc(a.wait):'Waiting on you',subtitle:expLine(a),time:'now'})])}
     </section>`}
@@ -571,7 +571,7 @@ function pgSettingsV3(){
   const F=(l,el,h='')=>`<div>${Label(l)}${el}${h?Hint(h):''}</div>`;
   const S=(v,icon)=>SelectButton(v,icon,'w-full');
   let b;
-  if(sTab==='general')b=SRow('Workspace','Name, settlement currency and time zone. Cut-offs and digests run in this time zone.',`<div class="grid gap-5 sm:grid-cols-2">${F('Workspace name',Input({value:'Halden Markets'}))}${F('Environment',S('Live'))}${F('Settlement currency',S('EUR'))}${F('Time zone',S('UTC+00:00 · London','clock'))}</div>`)
+  if(sTab==='general')b=SRow('Workspace','Name, settlement currency and time zone. Cut-offs and digests run in this time zone.',`<div class="grid gap-5 sm:grid-cols-2">${F('Workspace name',Input({value:'Dovizia'}))}${F('Environment',S('Live'))}${F('Settlement currency',S('EUR'))}${F('Time zone',S('UTC+00:00 · London','clock'))}</div>`)
     +SRow('Appearance','Follows your system unless you pick one. Stored on this device.',Segmented([['system','System'],['light','Light'],['dark','Dark']],getTheme(),'data-set-theme'))
     +SRow('Routing defaults','What Switchyard does when a provider struggles. Each rule can override these.',`${Checkbox({checked:true,label:'Retry soft declines on the next provider',hint:'Once, with a fresh idempotency key.'})}${Checkbox({checked:true,disabled:true,label:'Never retry hard declines',hint:'Stolen, lost, pickup and fraud codes stop the cascade. Locked on.'})}${Checkbox({label:'Retry insufficient funds after 24 hours',hint:'For saved cards only.'})}
       <div class="mt-4 grid gap-4 sm:grid-cols-2">${F('Health window',S('15 minutes'),'Needs 50 payments before it steers routing.')}${F('Skip a provider below',S('75% approved'))}${F('Circuit breaker',S('25% errors over 5 min'))}${F('Cool-down',S('10 minutes'))}</div>`)
@@ -595,11 +595,11 @@ function pg404(h){
 function pgAuth(k){
   const top=`<div class="flex items-center gap-3 font-medium"><span class="grid size-8 place-items-center rounded-sm bg-surface-inverse text-fg-inverse">${logo(16)}</span>Switchyard<span class="ml-auto flex gap-4 text-caption font-normal text-fg-muted">Need help? <a class="text-fg" href="#signin">Contact support</a></span></div>`;
   const bt=`<div class="flex justify-center gap-6 pt-6 text-caption text-fg-muted"><span>Privacy</span><span>Terms</span><span>Status: all systems normal</span></div>`;
-  const box=k==='verify'?`<div class="m-auto w-full max-w-sm rounded-lg bg-surface-raised p-8 shadow-floating"><h1 class="mb-2 text-title">Check it’s you</h1><p class="mb-6 text-body text-fg-muted">Enter the 6-digit code from your authenticator app for mara@halden.markets.</p>
+  const box=k==='verify'?`<div class="m-auto w-full max-w-sm rounded-lg bg-surface-raised p-8 shadow-floating"><h1 class="mb-2 text-title">Check it’s you</h1><p class="mb-6 text-body text-fg-muted">Enter the 6-digit code from your authenticator app for mara@dovizia.markets.</p>
     <div class="mb-4 mt-2 grid grid-cols-6 gap-2">${[4,8,1,'','',''].map((v,i)=>`<input inputmode="numeric" maxlength="1" value="${v}" aria-label="Digit ${i+1}" class="${FIELD_BASE} h-12 text-center text-heading">`).join('')}</div>
     ${Button({variant:'primary',size:'lg','data-go':'#overview'},'Verify')}<div class="mt-4 flex items-center justify-between text-caption"><a href="#signin" class="font-medium">Use a backup code</a><span class="text-fg-muted">New code in 0:24</span></div></div>`
   :`<div class="m-auto w-full max-w-sm rounded-lg bg-surface-raised p-8 shadow-floating"><h1 class="mb-2 text-title">Sign in</h1><p class="mb-6 text-body text-fg-muted">Use your work email. You stay signed in on this device for 12 hours.</p>
-    <div class="mb-4">${Label('Work email','em')}${Input({id:'em',value:'mara@halden.markets'})}</div>
+    <div class="mb-4">${Label('Work email','em')}${Input({id:'em',value:'mara@dovizia.markets'})}</div>
     <div class="mb-4">${Label('Password','pw')}${Input({id:'pw',type:'password',placeholder:'At least 12 characters'})}</div>
     <div class="mb-4 flex items-center justify-between text-caption">${Checkbox({checked:true,label:'Keep me signed in',cls:'my-0'})}<a href="#signin" class="text-fg-muted">Forgot password?</a></div>
     ${Button({variant:'primary',size:'lg','data-go':'#verify'},'Sign in')}<div class="my-3 text-center text-caption text-fg-muted">or</div>${Button({size:'lg',icon:'key','data-go':'#verify'},'Continue with SSO')}
