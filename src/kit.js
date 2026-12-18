@@ -180,3 +180,29 @@ window.PageHeader=({title,sub='',actions='',crumbs=[]})=>`${crumb(...crumbs)}<di
 window.pill=(tone,t)=>StatusBadge(tone,t);
 window.mono=(t,cls='')=>`<span class="${cx('font-mono text-micro',cls)}">${t}</span>`;
 }
+
+/* PixelMeter — a value drawn as a field of squares, the same pixel language as the Needs attention card.
+   Filled squares on the left, a dithered edge where the value ends, faint squares for what's left.
+   Deterministic per seed, so a re-render never reshuffles the pattern. */
+const PM_TONE={accent:'var(--color-accent)',danger:'var(--color-danger)',warning:'var(--color-warning)',highlight:'var(--color-highlight)',ink:'var(--color-fg-secondary)'};
+const PM_SEEN=new Set();
+window.PixelMeter=(v,{cols=40,rows=4,tone='accent',label='',band=.16,seed=7,cls='',anim=true}={})=>{
+  v=Math.max(0,Math.min(1,+v||0));const c=PM_TONE[tone]||PM_TONE.accent;const key=label+'|'+cols+'|'+tone;if(anim&&PM_SEEN.has(key))anim=false;PM_SEEN.add(key);
+  let r=Math.floor(seed*1000+v*997)%233280;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  const S=5,G=1.2,W=cols*S-G,H=rows*S-G,edge=v*cols,bw=Math.max(2.5,band*cols);let out='';
+  for(let x=0;x<cols;x++)for(let y=0;y<rows;y++){const p=x+.5,X=(x*S).toFixed(1),Y=(y*S).toFixed(1),d=` style="--t:${Math.round(rnd()*2400)}ms"`;
+    let f=null,o=1,tw=false;
+    if(p<edge-bw/2){f=c;o=rnd()<.05?.45:1}
+    else if(p<edge+bw/2){const t=(p-(edge-bw/2))/bw;const q=rnd();if(q<1-t){f=c;o=.45+.55*(1-t)*rnd()+.2;tw=true}else if(q<1.25-t*.6){f=c;o=.18;tw=true}}
+    out+=f?`<rect ${tw?'class="pm-t"':''} x="${X}" y="${Y}" width="${S-G}" height="${S-G}" rx=".6" fill="${f}" opacity="${Math.min(1,o).toFixed(2)}"${d}/>`
+          :`<rect x="${X}" y="${Y}" width="${S-G}" height="${S-G}" rx=".6" fill="${c}" opacity=".13"/>`}
+  return `<svg class="pm${anim?' pm-in':''} block h-auto w-full ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label||Math.round(v*100)+'%')}">${out}</svg>`};
+/* PixelPill — the meter in a raised pill with its value, for a single headline number. */
+window.PixelPill=(v,text,{tone='accent',sub=''}={})=>`<div class="flex items-center gap-4 rounded-full bg-surface-raised py-2.5 pr-5 pl-3 shadow-raised ring-1 ring-inset ring-line"><div class="min-w-0 flex-1">${PixelMeter(v,{cols:26,rows:5,tone,label:text})}</div><div class="text-right"><b class="block text-heading tabular-nums leading-none" style="color:${PM_TONE[tone]||PM_TONE.accent}">${text}</b>${sub?`<span class="mt-0.5 block text-micro text-fg-muted">${sub}</span>`:''}</div></div>`;
+
+/* PixelSplit — two parts of one total as squares (e.g. money in and money out), then the faint remainder. */
+window.PixelSplit=(a,b,max,{cols=44,rows=3,toneA='ink',toneB='accent',label=''}={})=>{
+  const ca=PM_TONE[toneA],cb=PM_TONE[toneB],na=Math.round(a/max*cols),nb=Math.max(b>0?1:0,Math.round(b/max*cols));
+  const S=5,G=1.2,W=cols*S-G,H=rows*S-G;let out='';
+  for(let x=0;x<cols;x++)for(let y=0;y<rows;y++){const f=x<na?ca:x<na+nb?cb:null;out+=`<rect x="${x*S}" y="${y*S}" width="${S-G}" height="${S-G}" rx=".6" fill="${f||'var(--color-fg-muted)'}" opacity="${f?1:.12}"/>`}
+  return `<svg class="pm pm-in block h-auto w-full" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${out}</svg>`};

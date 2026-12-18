@@ -328,3 +328,10 @@
 @keyframes tlnew { 0% { opacity: 0; transform: translateY(-10px); background: var(--color-highlight-subtle); box-shadow: 0 0 0 8px var(--color-highlight-subtle); }
   18% { opacity: 1; transform: none; background: var(--color-highlight-subtle); box-shadow: 0 0 0 8px var(--color-highlight-subtle); }
   100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+
+/* PixelMeter: the meter wipes in once, left to right; only the dithered edge breathes */
+.pm.pm-in{animation:pm-wipe .6s cubic-bezier(.2,.7,.3,1) both}
+@keyframes pm-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.pm .pm-t{animation:pm-tw 2.8s ease-in-out infinite alternate;animation-delay:var(--t,0ms)}
+@keyframes pm-tw{to{opacity:.12}}
+@media (prefers-reduced-motion:reduce){.pm.pm-in,.pm .pm-t{animation:none}}
