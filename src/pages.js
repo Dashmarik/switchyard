@@ -139,8 +139,8 @@ function pgOverview(){
   </div>
   <div class="grid grid-cols-12 gap-4">
     <section class="${PANEL} col-span-12 xl:col-span-6">${PanelHead('Routes',{actions:`${Segmented([['d',`Deposits <span class="text-fg-muted">${RULES.filter(r=>r.d==='deposit').length}</span>`],['w',`Withdrawals <span class="text-fg-muted">${RULES.filter(r=>r.d==='withdrawal').length}</span>`]],window.ovRT||'d','data-ovrt','','sm')}${A('#routing',`All ${RULES.length}`)}`})}
-      <table class="data-table"><thead><tr><th>Rule</th><th class="max-sm:hidden">${P?`Last ${P.N} days`:'Last 24 h'}</th><th class="num">Status</th></tr></thead><tbody>
-      ${(RTS=RULES.filter(r=>r.d===((window.ovRT||'d')==='d'?'deposit':'withdrawal')&&r.r.length).sort((a,b)=>(b.id==='uk-cards')-(a.id==='uk-cards')||b.n-a.n),capL(RTS)[0]).map(r=>`<tr data-go="#rule-${r.id}"><td><span class="block font-medium">${esc(r.name)}</span><span class="mt-1 block">${chain(r.r,{short:true})}</span></td><td class="max-sm:hidden">${P?DayBars(r,P):B(r.b)}</td><td class="num">${StatusBadge(...r.st)}</td></tr>`).join('')}
+      <table class="data-table"><thead><tr><th class="w-[30%]">Rule</th><th class="w-[48%] max-sm:hidden">${P?`Last ${P.N} days`:'Last 24 h'}</th><th class="num w-px whitespace-nowrap">Status</th></tr></thead><tbody>
+      ${(RTS=RULES.filter(r=>r.d===((window.ovRT||'d')==='d'?'deposit':'withdrawal')&&r.r.length).sort((a,b)=>(b.id==='uk-cards')-(a.id==='uk-cards')||b.n-a.n),capL(RTS)[0]).map(r=>`<tr data-go="#rule-${r.id}"><td class="whitespace-nowrap"><span class="block font-medium">${esc(r.name)}</span><span class="mt-1 block">${chain(r.r,{short:true})}</span></td><td class="max-sm:hidden"><div class="max-w-72 pr-2">${P?DayBars(r,P,true):HourBars(r.b,true)}</div></td><td class="num whitespace-nowrap">${StatusBadge(...r.st)}</td></tr>`).join('')}
       </tbody></table>${RTS.length>LIMIT?MoreRow(`${RTS.length-LIMIT+1} more ${(window.ovRT||'d')==='d'?'deposit':'withdrawal'} routes`,'#routing'):''}</section>
     ${LiveFeed()}
   </div>${window.OverviewWidgets?OverviewWidgets():''}`;

@@ -95,10 +95,10 @@ const barRow=(label,val,max,right,attrs='',tone='bg-fg-secondary',sub='')=>`<but
 
 /* per-day status bars for a rule in the period view */
 const hsh=x=>{x=Math.imul(x^0x9e3779b9,2654435761)>>>0;x^=x>>>13;return (Math.imul(x,1274126177)>>>0)/4294967296};
-window.DayBars=(r,P)=>{const k=[...r.id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
+window.DayBars=(r,P,full)=>{const k=[...r.id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
   const v=P.days.map(d=>{if(!r.r.length)return 'ok';if(r.id==='uk-cards'&&dayBad(d))return 'fail';if(r.id==='mc-test'&&d>=-5)return 'attention';return hsh(k+d*97)<.06?'warning':'ok'});
   const HB={ok:'bg-fg-secondary',fail:'bg-danger',attention:'bg-highlight',warning:'bg-warning'};const w=P.N>7?'w-1':'w-2.5';
-  return `<span class="inline-grid grid-flow-col grid-rows-3 gap-px" role="img" aria-label="Last ${P.N} days: ${v.filter(x=>x==='fail').length} days with a provider dip">${v.map((x,i)=>[0,1,2].map(()=>`<i class="block ${P.N>7?'size-1.5':'size-2.5'} rounded-[1px] ${HB[x]}" title="${dayLbl(P.days[i],1)}"></i>`).join('')).join('')}</span>`};
+  return `<span class="${full?'grid w-full gap-[2px]':'inline-grid grid-flow-col grid-rows-3 gap-px'}" ${full?`style="grid-template-columns:repeat(${v.length},minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column"`:''} role="img" aria-label="Last ${P.N} days: ${v.filter(x=>x==='fail').length} days with a provider dip">${v.map((x,i)=>[0,1,2].map(()=>`<i class="block ${full?'aspect-square w-full rounded-[2px]':P.N>7?'size-1.5':'size-2.5'} ${full?'':'rounded-[1px]'} ${HB[x]}" title="${dayLbl(P.days[i],1)}"></i>`).join('')).join('')}</span>`};
 /* the hero chart, by day */
 const HWD=Array.from({length:24},(_,h)=>Math.exp(-((h-10)**2)/18)*.9+Math.exp(-((h-19)**2)/10)*.55+.08);
 const FRAC=(()=>{const now=11+2/60;let a=0,t=0;HWD.forEach((w,h)=>{t+=w;a+=h+1<=now?w:h<now?w*(now-h):0});return a/t})();
