@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:560px;background:#1C1C1C;font-family:Inter,sans-serif;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+.wrap{position:relative;width:1080px;height:560px;padding:44px 48px}
+.k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A3A29F;font-weight:500}
+.me{display:flex;gap:18px;align-items:flex-start;background:#141414;border:1px solid #2A2A2A;border-radius:14px;padding:20px 24px;width:984px}
+.me .dot{width:40px;height:40px;border-radius:50%;background:#EC7B11;color:#141414;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.me h3{font-size:18px;font-weight:600;margin:2px 0 6px}
+.me p{font-size:14px;color:#A3A29F;line-height:1.45}
+.chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{font-size:12px;border:1px solid #2A2A2A;border-radius:999px;padding:4px 10px;color:#F5F3EF}
+.row{display:flex;gap:44px;margin-top:62px}
+.n{flex:1;background:#141414;border:1px solid #2A2A2A;border-radius:14px;padding:20px 22px;height:196px;position:relative}
+.n h4{font-size:17px;font-weight:600;margin:8px 0 8px}
+.n p{font-size:13.5px;color:#A3A29F;line-height:1.45}
+.n code{display:inline-block;margin-top:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#F5F3EF;background:#1C1C1C;border:1px solid #2A2A2A;border-radius:6px;padding:4px 8px}
+.ar{position:absolute;top:50%;right:-36px;width:28px;height:2px;background:#A3A29F}
+.ar:after{content:"";position:absolute;right:-1px;top:-4px;border-left:7px solid #A3A29F;border-top:5px solid transparent;border-bottom:5px solid transparent}
+svg{position:absolute;left:0;top:0}
+.lab{position:absolute;font-size:12.5px;color:#A3A29F;background:#1C1C1C;padding:0 8px}
+.acc{color:#EC7B11}
+</style></head><body><div class="wrap">
+<div class="me"><div class="dot">DS</div><div>
+<div class="k">Me · product designer</div>
+<h3>The problem, the constraints and the direction</h3>
+<p>Seven real problems from my payments work. Rules every screen had to keep: one token source, WCAG AA as a gate, every state designed, keyboard first. Critique notes after every build.</p>
+<div class="chips"><span class="chip">Problem framing</span><span class="chip">Constraints</span><span class="chip">Direction</span><span class="chip">Critique notes</span><span class="chip">Walkthroughs</span></div>
+</div></div>
+<div class="row">
+<div class="n"><div class="k">Figma</div><h4>Variables and components</h4><p>Tokens, 28 screens in light and dark, shot pages for the case.</p><code>surface/panel</code><div class="ar"></div></div>
+<div class="n"><div class="k">Claude</div><h4>Builds inside the rules</h4><p>Writes the code, checks its own work with screenshots in both themes.</p><code>43/43 pairs pass AA</code><div class="ar"></div></div>
+<div class="n"><div class="k">GitHub</div><h4>Keeps the record</h4><p>Readable commits, the live build on Pages, a screenshot check on every pull request.</p><code>--color-surface-panel</code></div>
+</div>
+<svg width="1080" height="560" viewBox="0 0 1080 560" fill="none">
+ <path d="M540 214 V 262" stroke="#EC7B11" stroke-width="2"/><path d="M534 254 L540 264 L546 254" stroke="#EC7B11" stroke-width="2" fill="none"/>
+ <path d="M884 476 V 516 H 196 V 484" stroke="#A3A29F" stroke-width="2" stroke-dasharray="5 5"/><path d="M190 492 L196 482 L202 492" stroke="#A3A29F" stroke-width="2" fill="none"/>
+</svg>
+<div class="lab" style="left:556px;top:231px"><span class="acc">Sets the rules</span> for all three</div>
+<div class="lab" style="left:410px;top:508px">Every change goes back into Figma, so screens and build stay in step</div>
+</div></body></html>
