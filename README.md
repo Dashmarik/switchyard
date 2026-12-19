@@ -43,7 +43,7 @@ and screens         prototype, tests     live preview,
 - **Claude** (Anthropic) implemented the prototype under that direction, checked its own work with automated screenshots, and kept the Figma library and screens in step with the code.
 - **GitHub** holds the code, the versions and the checks; GitHub Pages serves the live prototype.
 
-The design moved through four versions; the earlier single-file builds are kept in [`versions/`](versions) so the evolution can be compared. v6 brings the pixel language of the Needs attention card into the data: square meters in widgets and provider cards, a Pixels view of the approval chart, and square hour strips in Routes.
+The design moved through six versions; the earlier single-file builds are kept in [`versions/`](versions) so the evolution can be compared. v6 brings the pixel language of the Needs attention card into the data: square meters in widgets and provider cards, a Pixels view of the approval chart, and square hour strips in Routes. It also reworks two pages: Providers → Costs and fees now shows what each provider really costs (all-in cost per payment, the same method side by side with the best value per approved payment, costs outside the rates, and the rules that use each fee), and Checkout → Appearance starts from the platform style, with Custom as a switch and a Deposit / Withdraw preview of the same cashier as Methods.
 
 ## Validation
 
