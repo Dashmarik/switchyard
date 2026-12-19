@@ -505,6 +505,14 @@ const METH=[
 ['skrill','wallet','Skrill · Neteller','E-wallet balance',['nuvei'],true,'Instant','1.9%','Not a first deposit'],
 ['usdc','crypto','USDC · USDT','Ethereum, Tron, Solana',['bvnk'],false,'10–30 min','0.5%','KYC verified'],
 ];
+window.cashierPreview=(w='max-w-sm')=>`<div class="mx-auto ${w} rounded-lg bg-surface-raised p-6 shadow-floating"><h4 class="text-heading">${mSide==='deposit'?'Add funds':'Withdraw'}</h4><div class="text-caption text-fg-muted">Dovizia · account <span class="font-mono text-micro">DV-20418</span></div>
+        <div class="mb-3 mt-4 flex h-12 items-center justify-between rounded-md bg-surface-sunken px-4 text-heading font-light tabular-nums">${mSide==='deposit'?'1,000':'750'}<small class="text-body text-fg-muted">GBP</small></div>
+        <div class="mb-3 grid grid-cols-3 gap-2">${(mSide==='deposit'?['250','1,000','2,500']:['250','750','1,500']).map(a=>`<button type="button" aria-pressed="${a===(mSide==='deposit'?'1,000':'750')}" class="h-10 rounded-md bg-surface-muted text-body ring-1 ring-inset ring-line aria-pressed:bg-surface-raised aria-pressed:ring-fg">£${a}</button>`).join('')}</div>
+        ${SectionLabel(mSide==='deposit'?'Pay with':'Send to')}
+        ${METH.filter(m=>m[5]&&(mSide==='deposit'||['card','bank','skrill'].includes(m[0]))).map(m=>`<div role="radio" tabindex="0" aria-checked="${mSel===m[0]}" data-msel="${m[0]}" class="mb-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-body ring-1 ring-inset ring-line aria-checked:ring-2 aria-checked:ring-fg">${ic(m[1],16)}<div>${m[2]}<small class="block text-caption text-fg-muted">${m[6]}</small></div><span class="ml-auto font-mono text-micro text-fg-muted">${m[7]}</span></div>`).join('')}
+        ${Button({variant:'primary',size:'lg',cls:'mt-2 h-11'},mSide==='deposit'?'Deposit £1,000':'Withdraw £750')}
+        <div class="mt-3 flex items-center justify-center gap-1 text-caption text-fg-muted">${ic('lock',11)}Payments processed by regulated partners</div></div>`;
+window.cashierMeth=()=>METH.filter(m=>m[5]&&(mSide==='deposit'||['card','bank','skrill'].includes(m[0])));window.cashierSide=()=>mSide;window.cashierSel=()=>mSel;
 function pgMethods(){
   const meter=(l,v,n,a)=>`<div class="mb-1 mt-3 flex justify-between text-caption"><span>${l}</span><span class="font-mono text-micro">${v}% completed · ${n}</span></div><div class="h-1.5 overflow-hidden rounded-xs bg-surface-sunken"><i class="block h-full rounded-xs ${a?'bg-fg-muted':'bg-highlight'}" style="width:${v}%"></i></div>`;
   return `${PageHeader({crumbs:['Checkout'],title:'Checkout',sub:'What clients see in the Dovizia cashier · 14 methods across 9 countries',actions:`${Button({variant:'ghost'},'Discard')}${Button({variant:'primary',icon:'check','data-toast':'Checkout published|Clients see the new order on their next visit.'},'Publish')}`})}
@@ -523,13 +531,7 @@ function pgMethods(){
         ${Hint('B is ahead by 2.2 points. 3 more days for a confident result.')}</section>
     </div>
     <div class="col-span-12 xl:col-span-5"><section class="${PANEL} sticky top-4">${PanelHead('Preview',{extra:'<span class="text-caption text-fg-muted">Client view · UK</span>'})}
-      <div class="mx-auto max-w-sm rounded-lg bg-surface-raised p-6 shadow-floating"><h4 class="text-heading">${mSide==='deposit'?'Add funds':'Withdraw'}</h4><div class="text-caption text-fg-muted">Dovizia · account <span class="font-mono text-micro">DV-20418</span></div>
-        <div class="mb-3 mt-4 flex h-12 items-center justify-between rounded-md bg-surface-sunken px-4 text-heading font-light tabular-nums">${mSide==='deposit'?'1,000':'750'}<small class="text-body text-fg-muted">GBP</small></div>
-        <div class="mb-3 grid grid-cols-3 gap-2">${['250','1,000','2,500'].map(a=>`<button type="button" aria-pressed="${a==='1,000'}" class="h-10 rounded-md bg-surface-muted text-body ring-1 ring-inset ring-line aria-pressed:bg-surface-raised aria-pressed:ring-fg">£${a}</button>`).join('')}</div>
-        ${SectionLabel('Pay with')}
-        ${METH.filter(m=>m[5]&&(mSide==='deposit'||['card','bank','skrill'].includes(m[0]))).map(m=>`<div role="radio" tabindex="0" aria-checked="${mSel===m[0]}" data-msel="${m[0]}" class="mb-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-body ring-1 ring-inset ring-line aria-checked:ring-2 aria-checked:ring-fg">${ic(m[1],16)}<div>${m[2]}<small class="block text-caption text-fg-muted">${m[6]}</small></div><span class="ml-auto font-mono text-micro text-fg-muted">${m[7]}</span></div>`).join('')}
-        ${Button({variant:'primary',size:'lg',cls:'mt-2 h-11'},mSide==='deposit'?'Deposit £1,000':'Withdraw £750')}
-        <div class="mt-3 flex items-center justify-center gap-1 text-caption text-fg-muted">${ic('lock',11)}Payments processed by regulated partners</div></div>
+      ${cashierPreview()}
     </section></div>
   </div>`}`;
 }
