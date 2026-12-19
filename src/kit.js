@@ -200,6 +200,8 @@ window.PixelMeter=(v,{cols=40,rows=4,tone='accent',label='',band=.16,seed=7,cls=
 /* PixelPill — the meter in a raised pill with its value, for a single headline number. */
 window.PixelPill=(v,text,{tone='accent',sub=''}={})=>`<div class="flex items-center gap-4 rounded-full bg-surface-raised py-2.5 pr-5 pl-3 shadow-raised ring-1 ring-inset ring-line"><div class="min-w-0 flex-1">${PixelMeter(v,{cols:26,rows:5,tone,label:text})}</div><div class="text-right"><b class="block text-heading tabular-nums leading-none" style="color:${PM_TONE[tone]||PM_TONE.accent}">${text}</b>${sub?`<span class="mt-0.5 block text-micro text-fg-muted">${sub}</span>`:''}</div></div>`;
 
+/* ApprovalMeter — a label line and a full-width meter, no container. Same width and square size on every card. */
+window.ApprovalMeter=(v,text,{tone='accent',sub='approved today'}={})=>`<div><div class="mb-1.5 flex items-baseline justify-between gap-2 text-caption"><span class="${tone==='danger'?'text-danger-fg':'text-fg-muted'}">${sub}</span><b class="font-medium tabular-nums" style="color:${PM_TONE[tone]||PM_TONE.accent}">${text}</b></div>${PixelMeter(v,{cols:60,rows:3,tone,label:text+' '+sub,anim:false})}</div>`;
 /* PixelSplit — two parts of one total as squares (e.g. money in and money out), then the faint remainder. */
 window.PixelSplit=(a,b,max,{cols=44,rows=3,toneA='ink',toneB='accent',label=''}={})=>{
   const ca=PM_TONE[toneA],cb=PM_TONE[toneB],na=Math.round(a/max*cols),nb=Math.max(b>0?1:0,Math.round(b/max*cols));

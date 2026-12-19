@@ -342,11 +342,78 @@ window.pvBalances=()=>{const ks=Object.keys(BAL);const tot=k=>sum(ks.map(x=>BAL[
   if(bsTab==='transfers')body=`<div class="mb-3 flex items-center gap-2"><p class="text-caption text-fg-muted">Moves between provider balances, usually to keep the Wise payout balance funded. Each one needs a Finance approver.</p><span class="ml-auto">${Button({variant:'primary',size:'sm',icon:'plus','data-newtr':true},'New transfer')}</span></div>
     <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Transfer</th><th>From → to</th><th>Asked by</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>${TRF.map(x=>`<tr ${x.st==='waiting'?'data-go="#approvals"':''}><td>${IdChip(x.id,'wallet')}<span class="mt-1 block text-caption text-fg-muted">${x.d}</span></td><td><span class="block">${esc(x.from)}</span><span class="text-caption text-fg-muted">→ ${esc(x.to)}</span></td><td><span class="block">${esc(x.by)}</span><span class="text-caption text-fg-muted">${esc(x.why)}</span></td><td>${StatusBadge(...TST[x.st])}</td><td class="num font-medium">${money(x.amt,{EUR:'€',GBP:'£',BRL:'R$'}[x.ccy])}</td></tr>`).join('')}</tbody></table></div>`;
   return head+body};
-/* Costs and fees: summary above the fee table (DES-15 fee allocation) */
-window.feeSummary=()=>{const ks=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'];const mtd=k=>sum(YDAY.filter(p=>p.prov===k),p=>p.fee)*24.6;const vol=k=>sum(YDAY.filter(p=>p.prov===k&&(p.st==='ok'||p.st==='cas')),p=>p.eur)*24.6;const tf=sum(ks,mtd),tv=sum(ks,vol);const max=Math.max(...ks.map(mtd));
-  return `<div class="mb-6 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]"><div class="rounded-lg bg-surface-raised p-5 shadow-raised"><div class="text-caption text-fg-muted">Fees this month</div><div class="mt-1 text-heading">${eurM(tf)}</div><div class="mt-1 text-caption text-fg-muted">${(tf/tv*100).toFixed(2)}% of ${eurM(tv)} processed</div>${DataList([['Paid by clients',eurM(tf*.071)],['Paid by Dovizia',eurM(tf*.929)]],{cls:'mt-3 border-t border-line'})}</div>
-    <div class="rounded-lg bg-surface-raised p-5 shadow-raised"><div class="mb-3 flex items-baseline justify-between"><b class="text-body font-medium">By provider</b><span class="text-caption text-fg-muted">effective rate</span></div>${ks.map(k=>`<div class="grid grid-cols-[8rem_minmax(0,1fr)_4.5rem_3.5rem] items-center gap-3 py-1 text-caption"><span class="flex items-center gap-2">${ProviderLogo(k)}${PV[k].n}</span><span>${PixelMeter(mtd(k)/max,{cols:40,rows:3,seed:k.length*3,label:PV[k].n+" fees"})}</span><span class="text-right font-mono text-micro">${eurM(mtd(k))}</span><span class="text-right font-mono text-micro text-fg-muted">${(mtd(k)/vol(k)*100).toFixed(2)}%</span></div>`).join('')}</div></div>`};
-
+/* Costs and fees: what each provider really costs, and whether payments go to the cheapest one that still approves them.
+   Month-to-date = yesterday's real payments × 24.6 (the demo keeps two full days of rows). */
+const CF_DAYS=24.6,CF_FLOOR=.75;
+/* Costs outside the rates, from the signed schedules */
+const CF_X={adyen:{fx:.0040,cb:15,rf:.10,min:'€1,000 minimum invoice · met',fix:0,cbn:14},checkout:{fx:.0030,cb:20,rf:0,min:'€250 platform fee',fix:250,cbn:6},nuvei:{fx:.0050,cb:25,rf:.25,min:'€1,500 minimum · met',fix:0,cbn:9},truelayer:{fx:0,cb:0,rf:.20,min:'€500 platform fee',fix:500,cbn:0},trustly:{fx:0,cb:0,rf:.30,min:'€1,000 minimum · €180 short',fix:180,cbn:0},ebanx:{fx:.0110,cb:0,rf:1,min:'None',fix:0,cbn:0},bvnk:{fx:.0020,cb:0,rf:0,min:'€300 monthly fee',fix:300,cbn:0},wise:{fx:0,cb:0,rf:0,min:'None',fix:0,cbn:0}};
+/* One fee line per contracted method; `rules` = the routing rules that send payments through it */
+window.FEES=[
+ {k:'adyen',m:'Visa, Mastercard · UK',pct:.0065,fix:.10,set:'T+1',cp:0,rules:['uk-cards','ftd-uk','vip-cards']},
+ {k:'adyen',m:'Visa, Mastercard · EEA',pct:.0060,fix:.10,set:'T+1',cp:0,rules:['eu-cards','mc-test']},
+ {k:'adyen',m:'Amex',pct:.0240,fix:.10,set:'T+3',cp:0,rules:['amex']},
+ {k:'adyen',m:'Apple Pay, Google Pay',pct:.0060,fix:.10,set:'T+1',cp:0,rules:['uk-cards','eu-cards']},
+ {k:'checkout',m:'Visa, Mastercard · UK',pct:.0055,fix:.12,set:'T+2',cp:0,rules:['uk-cards','ftd-uk','vip-cards','declined-before','high-value']},
+ {k:'checkout',m:'Visa, Mastercard · EEA',pct:.0070,fix:.12,set:'T+2',cp:0,rules:['high-value','declined-before']},
+ {k:'nuvei',m:'Visa, Mastercard · UK',pct:.0095,fix:.15,set:'T+2',cp:0,rules:[]},
+ {k:'nuvei',m:'Visa, Mastercard · EEA',pct:.0095,fix:.15,set:'T+2',cp:0,rules:['eu-cards','mc-test','declined-before','default']},
+ {k:'nuvei',m:'Skrill, Neteller',pct:.0190,fix:0,set:'T+1',cp:1,rules:['ewallet','wd-wallet']},
+ {k:'nuvei',m:'Visa Direct payout',pct:0,fix:.45,set:'Instant',cp:0,rules:['wd-card']},
+ {k:'truelayer',m:'Pay-by-bank · UK',pct:0,fix:.20,set:'Instant',cp:0,rules:['ob-uk']},
+ {k:'trustly',m:'Pay-by-bank · UK',pct:0,fix:.30,set:'T+0',cp:0,rules:['ob-uk']},
+ {k:'trustly',m:'SEPA Instant, iDEAL',pct:0,fix:.30,set:'T+0',cp:0,rules:['ob-eu']},
+ {k:'ebanx',m:'Pix',pct:.0080,fix:0,set:'T+1',cp:0,rules:['pix','wd-pix']},
+ {k:'bvnk',m:'USDC, USDT',pct:.0050,fix:0,set:'T+0',cp:1,rules:['crypto','wd-crypto']},
+ {k:'wise',m:'Bank payouts',pct:.0035,fix:.38,set:'T+0',cp:0,rules:['wd-large','wd-bank','wd-default']}];
+const feeTxt=f=>f.k==='wise'?'€0.38 + FX 0.35%':[f.pct?(f.pct*100).toFixed(2)+'%':'',f.fix?'€'+f.fix.toFixed(2):''].filter(Boolean).join(' + ');
+const e2=v=>'€'+(+v).toFixed(2);
+const pct=(v,d=1)=>(v*100).toFixed(d)+'%';
+const APPR=p=>p.st==='ok'||p.st==='cas'||p.st==='ref';
+/* attempts on a provider: every payment whose route includes it; approved only where it was the one that approved */
+const cfAttempts=(list,k)=>{let n=0,a=0;for(const p of list){if(!p.route||!p.route.includes(k))continue;n++;if(p.prov===k&&APPR(p))a++}return {n,a,rate:n?a/n:0}};
+const ruleChip=id=>{const r=RULES.find(x=>x.id===id);if(!r)return'';const lbl=window.ruleLabel?ruleLabel(id):`Rule ${r.no} · ${r.name}`;const pos=r.r.length>1?` <span class="text-fg-muted">· ${r.s}</span>`:'';return `<a href="#rule-${id}" class="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-surface-sunken px-1.5 py-0.5 text-micro text-fg-secondary hover:text-fg">${(m=>m?`<span class="font-mono text-fg-muted">${m[1]}</span> ${esc(m[2])}`:esc(lbl))(lbl.match(/^Rule 0?(\d+) · (.*)$/))}${pos}</a>`};
+window.costsTab=()=>{
+  const ks=['adyen','checkout','nuvei','truelayer','trustly','ebanx','bvnk','wise'];const L=YDAY,ALLD=[...TODAY,...YDAY];
+  const P={};ks.forEach(k=>{const l=L.filter(p=>p.prov===k);const ok=l.filter(APPR);const fees=sum(l,p=>p.fee)*CF_DAYS;const vol=sum(ok,p=>p.eur)*CF_DAYS;
+    const x=CF_X[k];const fx=sum(ok.filter(p=>p.ccy!=='EUR'),p=>p.eur)*CF_DAYS*x.fx;const cb=x.cbn*x.cb;const rf=L.filter(p=>p.prov===k&&p.st==='ref').length*CF_DAYS*x.rf;
+    const att=cfAttempts(ALLD,k);P[k]={n:ok.length*CF_DAYS,fees,vol,fx,cb,rf,fix:x.fix,extra:fx+cb+rf+x.fix,att}});
+  ks.forEach(k=>{const o=P[k];o.total=o.fees+o.extra;o.per=o.n?o.total/o.n:0;o.eff=o.vol?o.total/o.vol:0});
+  const T={n:sum(ks,k=>P[k].n),fees:sum(ks,k=>P[k].fees),extra:sum(ks,k=>P[k].extra),vol:sum(ks,k=>P[k].vol)};T.total=T.fees+T.extra;
+  /* side-by-side groups: the same method on more than one provider */
+  const G=[['Visa, Mastercard · UK',['uk-cards','ftd-uk'],'uk-cards'],['Visa, Mastercard · EEA',['eu-cards','mc-test'],'eu-cards'],['Pay-by-bank · UK',['ob-uk'],'ob-uk']].map(([m,rs,rule])=>{
+    const pays=ALLD.filter(p=>rs.includes(p.r));const avg=sum(pays,p=>p.eur)/Math.max(1,pays.length);const monthly=YDAY.filter(p=>rs.includes(p.r)).length*CF_DAYS;
+    const rows=FEES.filter(f=>f.m===m).map(f=>{const at=cfAttempts(pays,f.k);const rate=at.n>=20?at.rate:(cfAttempts(ALLD.filter(p=>p.mg===pays[0]?.mg),f.k).rate||.9);
+      const fee=f.pct*avg+f.fix;const land=f.pct*avg+f.fix/Math.max(rate,.01);return {f,rate,fee,land,live:at.n>=20,first:RULES.find(r=>r.id===rule)?.r[0]===f.k}});
+    const cheap=rows.reduce((a,b)=>b.fee<a.fee?b:a);const ok=rows.filter(r=>r.rate>=CF_FLOOR);const best=ok.length?ok.reduce((a,b)=>b.land<a.land?b:a):null;const first=rows.find(r=>r.first);
+    const save=best&&first&&best!==first?(first.land-best.land)*monthly:0;return {m,rule,avg,monthly,rows,cheap,best,first,save}});
+  const top=G.reduce((a,b)=>b.save>a.save?b:a);
+  const stat=(l,v,s)=>`<div class="rounded-lg bg-surface-raised p-4 shadow-raised"><div class="text-caption text-fg-muted">${l}</div><div class="mt-1 text-heading tabular-nums">${v}</div><div class="mt-1 text-caption text-fg-muted">${s}</div></div>`;
+  const apprCell=r=>`<span class="${r<CF_FLOOR?'text-danger-fg':''} tabular-nums">${pct(r)}</span>`;
+  /* 1 · summary */
+  let h=`<p class="mb-4 max-w-3xl text-body text-fg-secondary">What each provider really cost this month, and whether payments go to the cheapest one that still approves them. Worked out from real payments, not just the contract rates.</p>
+  <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">${stat('Fees this month',eurM(T.fees),`${(T.fees/T.vol*100).toFixed(2)}% of ${eurM(T.vol)} approved`)}${stat('Costs outside the rates',eurM(T.extra),'FX, chargebacks, refunds, minimums')}${stat('Average cost per payment',e2(T.total/T.n),`all-in, over ${Math.round(T.n).toLocaleString('en-GB')} payments`)}
+  ${top.save>0?`<div class="rounded-lg bg-surface-raised p-4 shadow-raised ring-1 ring-inset ring-highlight/40"><div class="text-caption text-fg-muted">Could save</div><div class="mt-1 text-heading tabular-nums text-highlight-fg">${eurM(top.save)} a month</div><div class="mt-1 text-caption text-fg-muted">${PV[top.best.f.k].n} first on ${ruleChip(top.rule)}</div></div>`:stat('Could save','€0','Every rule sends payments to the best value first')}</div>`;
+  /* 2 · by provider */
+  const rows=ks.slice().sort((a,b)=>P[b].total-P[a].total);
+  h+=`<section class="mb-8">${PanelHead('What each provider cost this month')}<div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Provider</th><th class="num">Payments</th><th class="num">Fees</th><th class="num">Outside the rates</th><th class="num">Total</th><th class="num">Per payment</th><th class="num">Effective rate</th><th class="num">Approval</th></tr></thead><tbody>
+  ${rows.map(k=>{const o=P[k];return `<tr><td><span class="flex items-center gap-2">${ProviderLogo(k)}${PV[k].n}</span></td><td class="num tabular-nums">${Math.round(o.n).toLocaleString('en-GB')}</td><td class="num tabular-nums">${eurM(o.fees)}</td><td class="num tabular-nums text-fg-secondary">${o.extra>0?eurM(o.extra):'—'}</td><td class="num font-medium tabular-nums">${eurM(o.total)}</td><td class="num tabular-nums">${e2(o.per)}</td><td class="num tabular-nums">${(o.eff*100).toFixed(2)}%</td><td class="num">${k==='wise'?'<span class="text-fg-muted">payouts</span>':apprCell(o.att.rate)}</td></tr>`}).join('')}
+  <tr class="font-medium"><td>All providers</td><td class="num tabular-nums">${Math.round(T.n).toLocaleString('en-GB')}</td><td class="num tabular-nums">${eurM(T.fees)}</td><td class="num tabular-nums">${eurM(T.extra)}</td><td class="num tabular-nums">${eurM(T.total)}</td><td class="num tabular-nums">${e2(T.total/T.n)}</td><td class="num tabular-nums">${(T.total/T.vol*100).toFixed(2)}%</td><td></td></tr></tbody></table></div>
+  <p class="px-3 pt-2 text-caption text-fg-muted">Approval counts every attempt the provider saw, including soft declines that cascaded to the next provider.</p></section>`;
+  /* 3 · side by side */
+  h+=`<section class="mb-8">${PanelHead('Same method, side by side')}<p class="-mt-2 mb-4 text-caption text-fg-muted">The per-payment part of a fee is charged on every attempt, so a provider that declines more costs more per approved payment. Best value = the lowest cost per approved payment above the ${pct(CF_FLOOR,0)} approval floor.</p><div class="grid gap-4 xl:grid-cols-3">
+  ${G.map(g=>`<div class="rounded-lg bg-surface-raised p-4 shadow-raised"><div class="mb-1 flex items-baseline justify-between gap-2"><b class="text-body font-medium">${g.m}</b><span class="text-caption text-fg-muted">avg ${eur(g.avg)}</span></div><div class="mb-3 text-caption text-fg-muted">${Math.round(g.monthly).toLocaleString('en-GB')} payments a month · ${ruleChip(g.rule)}</div>
+    <table class="w-full table-fixed text-caption"><colgroup><col><col class="w-14"><col class="w-[4.5rem]"><col class="w-[5.5rem]"></colgroup><thead><tr class="text-fg-muted"><th class="pb-1.5 text-left font-normal">Provider</th><th class="pb-1.5 pl-3 text-right font-normal">Fee</th><th class="pb-1.5 pl-3 text-right font-normal">Approval</th><th class="pb-1.5 pl-3 text-right font-normal whitespace-nowrap">Per approved</th></tr></thead><tbody>
+    ${g.rows.sort((a,b)=>a.land-b.land).map(r=>`<tr class="border-t border-line align-top"><td class="py-2.5"><span class="flex items-start gap-2">${ProviderLogo(r.f.k)}<span class="min-w-0"><span class="block">${PV[r.f.k].n}</span><span class="block font-mono text-micro text-fg-muted">${feeTxt(r.f)}</span>${r.first?'<span class="block text-micro text-fg-muted">first today</span>':''}${r===g.best||r===g.cheap?`<span class="mt-1.5 flex flex-wrap gap-1">${r===g.best&&r===g.cheap?StatusBadge('positive','Best value'):r===g.best?StatusBadge('positive','Best value'):StatusBadge('neutral','Lowest rate')}</span>`:''}</span></span></td><td class="py-2.5 pl-3 text-right tabular-nums">${e2(r.fee)}</td><td class="py-2.5 pl-3 text-right">${apprCell(r.rate)}${r.live?'':'<span class="block text-micro text-fg-muted">not routed</span>'}</td><td class="py-2.5 pl-3 text-right font-medium tabular-nums">${e2(r.land)}</td></tr>`).join('')}</tbody></table>
+    ${g.save>0?`<p class="mt-2 border-t border-line pt-2 text-caption">Sending ${PV[g.best.f.k].n} first would save <b class="font-medium">${eurM(g.save)} a month</b>.</p>`:`<p class="mt-2 border-t border-line pt-2 text-caption text-fg-muted">The best value already goes first.</p>`}</div>`).join('')}</div></section>`;
+  /* 4 · costs outside the rates */
+  h+=`<section class="mb-8">${PanelHead('Costs the rates leave out')}<div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Provider</th><th class="num">FX markup</th><th class="num">Chargeback</th><th class="num">Refund</th><th>Minimum or fixed fee</th><th class="num">This month</th></tr></thead><tbody>
+  ${ks.map(k=>{const x=CF_X[k],o=P[k];return `<tr><td><span class="flex items-center gap-2">${ProviderLogo(k)}${PV[k].n}</span></td><td class="num font-mono text-micro">${x.fx?pct(x.fx,2):k==='wise'?'in the rate':'—'}</td><td class="num font-mono text-micro">${x.cb?'€'+x.cb:'—'}${x.cbn?`<span class="block text-caption text-fg-muted">${x.cbn} this month</span>`:''}</td><td class="num font-mono text-micro">${x.rf?'€'+x.rf.toFixed(2):'—'}</td><td class="${/short/.test(x.min)?'text-warning-fg':''}">${x.min}</td><td class="num tabular-nums">${o.extra>0?eurM(o.extra):'—'}</td></tr>`}).join('')}</tbody></table></div></section>`;
+  /* 5 · fee schedule + the rules that read it */
+  h+=`<section>${PanelHead('Fee schedule',{count:FEES.length})}${Hint('Each fee shows the rules that send payments through it, so you can see what a fee change would touch. A rule on <b class="font-medium">Cheapest</b> re-ranks providers as soon as a fee changes; on Priority or Split only its cost moves. Turn on <b class="font-medium">Client pays</b> to show the fee in checkout and add it to the amount.','mb-3 mt-0')}
+  <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Provider</th><th>Method</th><th class="num">Fee</th><th class="num">Settles</th><th>Used by</th><th class="num">Client pays</th></tr></thead><tbody>
+  ${FEES.map(f=>`<tr><td><span class="flex items-center gap-2">${ProviderLogo(f.k)}${PV[f.k].n}</span></td><td class="whitespace-nowrap">${f.m}</td><td class="num whitespace-nowrap font-mono text-micro">${feeTxt(f)}</td><td class="num font-mono text-micro">${f.set}</td><td><span class="flex flex-wrap gap-1">${f.rules.length?f.rules.map(ruleChip).join(''):'<span class="text-caption text-fg-muted">No rule · contracted only</span>'}</span></td><td class="num">${Switch({checked:f.cp,'aria-label':'Client pays fee','data-toast':'Fee allocation saved|Checkout shows the new fee from the next payment.'})}</td></tr>`).join('')}</tbody></table></div>
+  <p class="px-3 pt-3 text-caption text-fg-muted">Fees from signed pricing schedules · updated 3 Nov · month to date, 1–25 Nov</p></section>`;
+  return h};
 
 /* =====================================================================
    Checkout → Appearance (from the cashier config exploration)
