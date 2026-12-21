@@ -194,14 +194,19 @@ window.DataTable=({id,rows,cols,href,selectable,bulk=[],empty='',total,caption='
   const nSel=s.allSel?list.length:s.sel.size;
   s._list=list;
   const th=c=>{const on=eff&&eff[0]===c.k;const dir=on?eff[1]:firstDir(c);
-    return `<th class="${c.num?'num':''} ${c.cls||''}" ${c.sort?`aria-sort="${on?(dir>0?'ascending':'descending'):'none'}"`:''}>${c.sort?`<button type="button" class="group/s inline-flex items-center gap-1 rounded-xs align-middle hover:text-fg focus-visible:text-fg ${on?'text-fg':''} ${c.num?'flex-row-reverse':''}" data-tv-sort="${id}|${c.k}">${c.label}<span class="grid size-3.5 place-items-center ${on?'':'opacity-0 group-hover/s:opacity-60 group-focus-visible/s:opacity-60'}" aria-hidden="true">${ic(dir<0?'chevron-down':'chevron-up',14,1.2,14)}</span></button>`:c.label}</th>`};
+    const grip=fixed?`<span class="absolute inset-y-0 ${c===vis[vis.length-1]&&!filler?'right-0':'-right-1'} z-[1] w-2 cursor-col-resize touch-none outline-none before:absolute before:inset-y-2 before:left-[3px] before:w-0.5 before:rounded-full before:bg-transparent hover:before:bg-line-strong focus-visible:before:bg-accent data-dragging:before:bg-accent max-sm:hidden" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize ${esc(c.label)} column" aria-valuenow="${Math.round(cwOf(c)||0)}" title="Drag to resize · double-click to reset" data-cw-grip="${id}|${c.k}"></span>`:'';
+    return `<th class="${fixed?'relative':''} ${c.num?'num':''} ${c.cls||''}" ${c.sort?`aria-sort="${on?(dir>0?'ascending':'descending'):'none'}"`:''}>${c.sort?`<button type="button" class="group/s inline-flex items-center gap-1 rounded-xs align-middle hover:text-fg focus-visible:text-fg ${on?'text-fg':''} ${c.num?'flex-row-reverse':''}" data-tv-sort="${id}|${c.k}">${c.label}<span class="grid size-3.5 place-items-center ${on?'':'opacity-0 group-hover/s:opacity-60 group-focus-visible/s:opacity-60'}" aria-hidden="true">${ic(dir<0?'chevron-down':'chevron-up',14,1.2,14)}</span></button>`:c.label}${grip}</th>`};
   /* fixed: column widths don't change with what's on the page, so sorting and paging never shift columns. From sm up only; phones scroll sideways as before. */
-  const wsum=fixed?vis.reduce((a,c)=>a+(c.w||160),selectable?48:0):0;
-  const colg=fixed?`<colgroup>${selectable?'<col class="sm:w-(--cw)" style="--cw:48px">':''}${vis.map(c=>`<col${c.w?` class="sm:w-(--cw)" style="--cw:${c.w}px"`:''}>`).join('')}</colgroup>`:'';
+  /* widths the user dragged win over the defaults; the one column without a default width soaks up spare room,
+     and once that column has been sized too, an empty filler column does it, so no column changes size behind the one being dragged */
+  if(fixed&&s.cw===undefined){try{s.cw=JSON.parse(localStorage.getItem('sy-cw-'+id)||'{}')}catch(e){s.cw={}}}
+  const cwOf=c=>fixed&&s.cw[c.k]||c.w;const filler=fixed&&vis.every(c=>cwOf(c));
+  const wsum=fixed?vis.reduce((a,c)=>a+(cwOf(c)||120),selectable?48:0):0;
+  const colg=fixed?`<colgroup>${selectable?'<col class="sm:w-(--cw)" style="--cw:48px">':''}${vis.map(c=>`<col data-cw="${c.k}"${cwOf(c)?` class="sm:w-(--cw)" style="--cw:${cwOf(c)}px"`:''}>`).join('')}${filler?'<col>':''}</colgroup>`:'';
   const bulkBar=selectable&&nSel?`<div class="sticky top-0 z-10 mb-2 flex flex-wrap items-center gap-3 rounded-md bg-bar ring-1 ring-inset ring-bar-line px-3 py-2 text-body text-bar-fg" role="region" aria-label="Bulk actions"><b class="font-medium">${fmtN(nSel)} selected</b>${!s.allSel&&allOnPage&&list.length>page.length?`<button type="button" class="text-caption underline underline-offset-2 opacity-80 hover:opacity-100" data-tv-allsel="${id}">Select all ${fmtN(list.length)} that match</button>`:''}<span class="ml-auto flex flex-wrap gap-1">${bulk.map(([k,l,i])=>`<button type="button" class="${btn('inverse-ghost','sm','','leading')}" data-tv-bulk="${id}|${k}">${ic(i,16,1.2,16)}${l}</button>`).join('')}<button type="button" class="${btn('inverse-ghost','sm')}" data-tv-clear="${id}">Clear</button></span></div>`:'';
   if(!rows.length)return bulkBar+empty;
-  return `${bulkBar}<div class="overflow-x-auto"><table class="data-table group max-sm:min-w-160 ${fixed?'sm:table-fixed sm:min-w-(--tw)':''}" ${fixed?`style="--tw:${wsum}px"`:''} ${caption?`aria-label="${esc(caption)}"`:''}>${colg}<thead><tr>${selectable?`<th class="w-8"><input type="checkbox" class="checkbox" aria-label="Select this page" data-tv-page="${id}" ${allOnPage?'checked':''}></th>`:''}${vis.map(th).join('')}</tr></thead><tbody>
-  ${page.map(r=>`<tr ${href?`data-go="${href(r)}" tabindex="0"`:''} ${s.sel.has(r.id)||s.allSel?'data-selected':''}>${selectable?`<td><input type="checkbox" class="checkbox" aria-label="Select ${esc(r.id)}" data-tv-row="${id}|${esc(r.id)}" ${s.sel.has(r.id)||s.allSel?'checked':''}></td>`:''}${vis.map(c=>`<td class="${c.num?'num':''} ${c.tdcls||''}">${c.cell(r)}</td>`).join('')}</tr>`).join('')}
+  return `${bulkBar}<div class="overflow-x-auto"><table class="data-table group max-sm:min-w-160 ${fixed?'sm:table-fixed sm:min-w-(--tw)':''}" ${fixed?`style="--tw:${wsum}px"`:''} ${caption?`aria-label="${esc(caption)}"`:''}>${colg}<thead><tr>${selectable?`<th class="w-8"><input type="checkbox" class="checkbox" aria-label="Select this page" data-tv-page="${id}" ${allOnPage?'checked':''}></th>`:''}${vis.map(th).join('')}${filler?'<th aria-hidden="true"></th>':''}</tr></thead><tbody>
+  ${page.map(r=>`<tr ${href?`data-go="${href(r)}" tabindex="0"`:''} ${s.sel.has(r.id)||s.allSel?'data-selected':''}>${selectable?`<td><input type="checkbox" class="checkbox" aria-label="Select ${esc(r.id)}" data-tv-row="${id}|${esc(r.id)}" ${s.sel.has(r.id)||s.allSel?'checked':''}></td>`:''}${vis.map(c=>`<td class="${c.num?'num':''} ${c.tdcls||''}">${c.cell(r)}</td>`).join('')}${filler?'<td></td>':''}</tr>`).join('')}
   </tbody></table></div>${Pagination(id,list.length,total)}`};
 window.Pagination=(id,n,total)=>{const s=tv(id);const pages=Math.max(1,Math.ceil(n/s.size));const p=s.page;
   const nums=[];const add=x=>{if(!nums.includes(x))nums.push(x)};add(1);for(let i=p-1;i<=p+1;i++)if(i>1&&i<pages)add(i);if(pages>1)add(pages);
@@ -235,7 +240,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-colp],[dat
   if(t.dataset.colp){const id=t.dataset.colp;if(popKey==='colp-'+id){closePop();return}
     openPop('#colp-'+id,'colp-'+id,()=>{const s=tv(id);const cols=COLS[id];const on=c=>c.always||(s.cols?s.cols.has(c.k):!c.hide);
       return `<div class="px-3 pb-1 pt-3 text-label text-fg-muted">Show columns</div><div class="flex-1 overflow-auto px-1" data-scroll>${cols.map(c=>`<label class="flex h-9 items-center gap-2.5 rounded-md px-2 text-body ${c.always?'text-fg-muted':'cursor-pointer hover:bg-surface-muted'}"><input type="checkbox" class="checkbox" data-colp-c="${id}|${c.k}" ${on(c)?'checked':''} ${c.always?'disabled':''}>${c.label||c.name}${c.always?'<span class="ml-auto text-caption">Always</span>':''}</label>`).join('')}</div><div class="border-t border-line p-2"><button type="button" class="${btn('ghost','sm','w-full justify-center')}" data-colp-reset="${id}">Reset to default</button></div>`},{width:'15rem'});return}
-  if(t.dataset.colpReset){tv(t.dataset.colpReset).cols=null;rerender();refreshPop()}
+  if(t.dataset.colpReset){const s=tv(t.dataset.colpReset);s.cols=null;s.cw={};try{localStorage.removeItem('sy-cw-'+t.dataset.colpReset)}catch(e){}rerender();refreshPop()}
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;if(!d.colpC)return;const [id,k]=d.colpC.split('|');const s=tv(id);const cols=COLS[id];if(!s.cols)s.cols=new Set(cols.filter(c=>!c.hide).map(c=>c.k));e.target.checked?s.cols.add(k):s.cols.delete(k);rerender();refreshPop()});
 
@@ -258,4 +263,31 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sv],[data-
   if(d.svDel){const [id,vid]=d.svDel.split('|');VIEWS[id]=VIEWS[id].filter(v=>v.id!==vid);saveMine(id);if(tv(id).view===vid)tv(id).view=null;rerender();refreshPop();return}
   if(d.svSave){const id=d.svSave;closePop();modal('Save this view','Saves the filters, search and sort you have now. Only you see it.','Save view',()=>{const n=(document.getElementById('svN').value||'My view').trim();const s=tv(id);const v={id:'v'+Date.now(),name:n,f:Object.fromEntries(Object.entries(s.f).filter(([k])=>!(FBFIELDS[id]||[]).find(f=>f.k===k&&f.pinned))),q:s.q,sort:s.sort};VIEWS[id].push(v);saveMine(id);s.view=v.id;rerender();toast('View saved',`“${n}” is in Views.`,false)},`<div class="mt-4">${Label('Name','svN')}${Input({id:'svN',value:'',placeholder:'e.g. UK cards declined today'})}</div>`);setTimeout(()=>document.getElementById('svN')?.focus(),60)}
 });
+let MINW=72,drag=null;
+/* ---------- column resizing ----------
+   Drag a header's right edge (or focus it and use ← →, Shift for bigger steps). Double-click resets that column.
+   While dragging only the <col> width changes, so nothing re-renders and nothing else moves. Widths are kept on this device. */
+const colEl=(tb,k)=>tb.querySelector(`col[data-cw="${k}"]`);
+const setW=(tb,k,w)=>{const c=colEl(tb,k);c.classList.add('sm:w-(--cw)');c.style.setProperty('--cw',w+'px');
+  const sum=[...tb.querySelectorAll('col')].reduce((a,x)=>a+(parseFloat(x.style.getPropertyValue('--cw'))||0),0);tb.style.setProperty('--tw',Math.round(sum+(tb.querySelector('col[data-cw]:not([style])')?120:0))+'px')};
+const save=(id,k,w)=>{const s=tv(id);s.cw=s.cw||{};if(w==null)delete s.cw[k];else s.cw[k]=Math.round(w);try{localStorage.setItem('sy-cw-'+id,JSON.stringify(s.cw))}catch(e){}};
+const minOf=th=>{const b=th.querySelector('button');return Math.max(MINW,b?Math.ceil(b.scrollWidth)+34:MINW)};
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-cw-grip]');if(!g||e.button!==0)return;e.preventDefault();e.stopPropagation();
+  const [id,k]=g.dataset.cwGrip.split('|');const th=g.parentElement,tb=th.closest('table');
+  drag={id,k,g,tb,x:e.clientX,w:th.getBoundingClientRect().width,min:minOf(th)};
+  g.setPointerCapture(e.pointerId);g.setAttribute('data-dragging','');document.documentElement.style.cursor='col-resize';document.body.style.userSelect='none'},true);
+document.addEventListener('pointermove',e=>{if(!drag)return;const w=Math.max(drag.min,Math.min(900,drag.w+e.clientX-drag.x));drag.cur=w;setW(drag.tb,drag.k,w);drag.g.setAttribute('aria-valuenow',Math.round(w))});
+const end=()=>{if(!drag)return;drag.g.removeAttribute('data-dragging');document.documentElement.style.cursor='';document.body.style.userSelect='';
+  if(drag.cur!=null){save(drag.id,drag.k,drag.cur);window._cwJust=Date.now()}const {id,k,cur}=drag;drag=null;
+  /* sizing the column that had no default width adds the filler column: re-render once so it appears */
+  if(cur!=null){const D=DTS[id];const c=D&&D.cols.find(c=>c.k===k);if(c&&!c.w)rerender()}};
+document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+/* a drag that ends over a header must not count as a sort click */
+document.addEventListener('click',e=>{if(window._cwJust&&Date.now()-window._cwJust<250&&e.target.closest('thead')){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('dblclick',e=>{const g=e.target.closest('[data-cw-grip]');if(!g)return;const [id,k]=g.dataset.cwGrip.split('|');save(id,k,null);rerender()});
+document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('[data-cw-grip]');if(!g||!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;e.preventDefault();
+  const [id,k]=g.dataset.cwGrip.split('|');const th=g.parentElement,tb=th.closest('table');
+  if(e.key==='Home'){save(id,k,null);rerender();return}
+  const w=Math.max(minOf(th),Math.min(900,th.getBoundingClientRect().width+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?48:12)));setW(tb,k,w);save(id,k,w);g.setAttribute('aria-valuenow',Math.round(w))});
+
 }
