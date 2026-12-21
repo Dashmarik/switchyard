@@ -22,7 +22,7 @@ function refreshPop(keepScroll=true){if(!pop.hasAttribute('data-open')||!popRend
   pop.innerHTML=popRender();placePop();const l2=pop.querySelector('[data-scroll]');if(l2&&keepScroll)l2.scrollTop=st;
   if(aeSel){const n=pop.querySelector(aeSel);if(n){n.focus();try{n.setSelectionRange(caret,caret)}catch(e){}}}}
 let popOnClose=null;
-function closePop(){if(!pop.hasAttribute('data-open'))return;pop.removeAttribute('data-open');popKey=null;popRender=null;const oc=popOnClose;popOnClose=null;oc&&oc();if(popOpener&&document.contains(popOpener))popOpener.focus({preventScroll:true});popOpener=null}
+function closePop(){if(!pop.hasAttribute('data-open'))return;pop.removeAttribute('data-open');popKey=null;popRender=null;const oc=popOnClose;popOnClose=null;const anc=popAnchorSel;const alt=oc&&oc();const back=popOpener&&document.contains(popOpener)?popOpener:anc&&document.querySelector(anc)||alt&&document.querySelector(alt);back&&back.focus({preventScroll:true});popOpener=null}
 window.openPop=openPop;window.refreshPop=refreshPop;window.closePop=closePop;window.popKey=()=>popKey;
 addEventListener('resize',()=>pop.hasAttribute('data-open')&&placePop());
 addEventListener('scroll',()=>pop.hasAttribute('data-open')&&placePop(),true);
@@ -41,9 +41,11 @@ window.tv=tv;
    time   — presets over row.day/row.ts                                  */
 const matchField=(fd,v,row)=>{
   if(fd.type==='multi'){const x=fd.get(row);return Array.isArray(x)?x.some(y=>v.has(y)):v.has(x)}
-  if(fd.type==='range'){const x=fd.get(row);return (v[0]==null||x>=v[0])&&(v[1]==null||x<=v[1])}
+  if(fd.type==='range'){const x=fd.get(row);const [a,b]=rangeOf(v);return (a==null||x>=a)&&(b==null||x<=b)}
   if(fd.type==='time')return timePred(v)(row);
   return true};
+/* From/To typed the wrong way round still means the range between them */
+const rangeOf=v=>v[0]!=null&&v[1]!=null&&v[0]>v[1]?[v[1],v[0]]:v;
 const TIMEP=[
  ['1h','Last hour',r=>r.day===0&&r.ts>=NOWS-3600],
  ['4h','Last 4 hours',r=>r.day===0&&r.ts>=NOWS-4*3600],
@@ -79,18 +81,18 @@ function facet(id,rows,fields,fd){const base=applyFilters(id,rows,fields,fd.k);c
 
 /* ---------- FilterBar ---------- */
 const chipTxt=(fd,v)=>{if(fd.type==='multi'){const a=[...v];const nm=x=>{const o=fd.opts&&fd.opts.find(o=>o[0]===x);return o?o[1]:fd.label2?fd.label2(x):x};return a.length<=2?a.map(nm).join(', '):`${nm(a[0])} +${a.length-1}`}
-  if(fd.type==='range'){const u=fd.unit||'';return v[0]!=null&&v[1]!=null?`${u}${fmtN(v[0])}–${u}${fmtN(v[1])}`:v[0]!=null?`≥ ${u}${fmtN(v[0])}`:`≤ ${u}${fmtN(v[1])}`}
+  if(fd.type==='range'){const u=fd.unit||'';v=rangeOf(v);return v[0]!=null&&v[1]!=null?`${u}${fmtN(v[0])}–${u}${fmtN(v[1])}`:v[0]!=null?`≥ ${u}${fmtN(v[0])}`:`≤ ${u}${fmtN(v[1])}`}
   if(fd.type==='time')return timeLbl(v);return String(v)};
 /* FilterBar({ id, fields, placeholder, right }) */
 window.FilterBar=({id,fields,placeholder='Search',right=''})=>{const s=tv(id);
   const chips=fields.filter(fd=>(isActive(fd,s.f[fd.k])||s._open===fd.k)&&!fd.pinned).map(fd=>`<span class="inline-flex h-8 items-center rounded-md bg-surface-raised text-caption shadow-xs ring-1 ring-inset ring-line"><button type="button" class="flex h-full items-center gap-1.5 rounded-l-md pl-2.5 pr-1.5 hover:bg-surface-muted" data-fb-edit="${id}|${fd.k}" data-pop-anchor="fb-${id}-${fd.k}" id="fb-${id}-${fd.k}"><span class="text-fg-muted">${fd.label}</span><b class="max-w-48 truncate font-medium text-fg">${esc(isActive(fd,s.f[fd.k])?chipTxt(fd,s.f[fd.k]):'Any')}</b>${ic('down',14,1,14)}</button><button type="button" class="grid h-full w-7 place-items-center rounded-r-md border-l border-line text-fg-muted hover:bg-surface-muted hover:text-fg" data-fb-clear="${id}|${fd.k}" aria-label="Remove ${fd.label} filter">${ic('x',14,1,14)}</button></span>`).join('');
   const pinned=fields.filter(fd=>fd.pinned).map(fd=>`<button type="button" class="${btn('secondary','sm','','trailing')}" data-fb-edit="${id}|${fd.k}" data-pop-anchor="fb-${id}-${fd.k}" id="fb-${id}-${fd.k}">${fd.icon?ic(fd.icon,16,1.2,16):''}${esc(isActive(fd,s.f[fd.k])?chipTxt(fd,s.f[fd.k]):fd.label)}${ic('down',16,1.2,16)}</button>`).join('');
-  const n=fields.filter(fd=>isActive(fd,s.f[fd.k])&&!fd.pinned).length;
+  const n=fields.filter(fd=>isActive(fd,s.f[fd.k])&&!fd.pinned).length;const moved=fields.some(fd=>fd.pinned&&fd.def!=null&&s.f[fd.k]!=null&&s.f[fd.k]!==fd.def);
   return `<div class="mb-3 flex flex-wrap items-center gap-2" data-fb="${id}">
     <label class="flex h-8 w-64 items-center gap-2 rounded-md border border-line-control bg-surface-sunken px-2.5 text-caption text-fg-muted focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 max-sm:w-full">${ic('search',16,1,16)}<input type="search" class="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-muted" placeholder="${esc(placeholder)}" value="${esc(s.q)}" data-fb-q="${id}" aria-label="${esc(placeholder)}"></label>
     ${pinned}${chips}
     <button type="button" class="${btn('ghost','sm','','leading')}" data-fb-add="${id}" data-pop-anchor="fb-${id}-add" id="fb-${id}-add">${ic('filter',16,1.2,16)}${n?'Add filter':'Filter'}</button>
-    ${n||s.q?`<button type="button" class="${btn('ghost','sm')} text-fg-muted" data-fb-reset="${id}">Clear all</button>`:''}
+    ${n||s.q||moved?`<button type="button" class="${btn('ghost','sm')} text-fg-muted" data-fb-reset="${id}">Clear all</button>`:''}
     <span class="ml-auto flex items-center gap-2">${right}</span></div>`};
 
 /* editor popover for one field */
@@ -98,13 +100,13 @@ function fieldEditor(id,fd){const s=tv(id);const rows=FBROWS[id]();const fields=
   if(fd.type==='multi'){const v=s.f[fd.k]||new Set();const q=(s._pq||'').toLowerCase();const opts=facet(id,rows,fields,fd);const shown=opts.filter(o=>!q||String(o[1]).toLowerCase().includes(q)||String(o[0]).toLowerCase().includes(q));
     return `<div class="flex items-center justify-between px-3 pb-1 pt-3"><b class="text-label text-fg-muted">${fd.label}</b>${v.size?`<button type="button" class="text-caption font-medium text-fg-secondary hover:text-fg" data-fe-none="${id}|${fd.k}">Clear</button>`:''}</div>
     ${opts.length>7?`<div class="px-3 pb-2"><label class="flex h-8 items-center gap-2 rounded-md border border-line-control bg-surface-sunken px-2 text-fg-muted">${ic('search',16,1,16)}<input data-keep="fe-q" data-autofocus class="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-muted" placeholder="Search ${fd.label.toLowerCase()}" value="${esc(s._pq||'')}" data-fe-q="${id}|${fd.k}"></label></div>`:''}
-    <div class="flex-1 overflow-auto px-1 pb-1" data-scroll role="listbox" aria-multiselectable="true" aria-label="${fd.label}">${shown.length?shown.map(o=>`<label class="flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-body hover:bg-surface-muted ${o[2]?'':'text-fg-disabled'}"><input type="checkbox" class="checkbox" data-fe-opt="${id}|${fd.k}" value="${esc(o[0])}" ${v.has(o[0])?'checked':''}>${o[3]||''}<span class="min-w-0 flex-1 truncate">${esc(o[1])}</span><span class="font-mono text-micro text-fg-muted">${fmtN(o[2])}</span></label>`).join(''):`<p class="px-3 py-6 text-center text-caption text-fg-muted">No ${fd.label.toLowerCase()} matches “${esc(s._pq)}”.</p>`}</div>
+    <div class="flex-1 overflow-auto px-1 pb-1" data-scroll role="listbox" aria-multiselectable="true" aria-label="${fd.label}">${shown.length?shown.map(o=>`<label class="flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-body hover:bg-surface-muted ${o[2]?'':'text-fg-disabled'}"><input type="checkbox" class="checkbox" data-keep="opt-${esc(o[0])}" data-fe-opt="${id}|${fd.k}" value="${esc(o[0])}" ${v.has(o[0])?'checked':''}>${o[3]||''}<span class="min-w-0 flex-1 truncate">${esc(o[1])}</span><span class="font-mono text-micro text-fg-muted">${fmtN(o[2])}</span></label>`).join(''):`<p class="px-3 py-6 text-center text-caption text-fg-muted">No ${fd.label.toLowerCase()} matches “${esc(s._pq)}”.</p>`}</div>
     ${fd.hint?`<p class="border-t border-line px-3 py-2 text-caption text-fg-muted">${fd.hint}</p>`:''}`}
   if(fd.type==='range'){const v=s.f[fd.k]||[null,null];const u=fd.unit||'';
     return `<div class="px-3 pb-3 pt-3"><b class="mb-2 block text-label text-fg-muted">${fd.label}${fd.unitLabel?` · ${fd.unitLabel}`:''}</b>
       <div class="grid grid-cols-2 gap-2"><label class="block"><span class="mb-1 block text-caption text-fg-muted">From</span><input class="${FIELD_SM}" inputmode="decimal" data-keep="fe-min" data-autofocus data-fe-min="${id}|${fd.k}" value="${v[0]??''}" placeholder="${u}0"></label><label class="block"><span class="mb-1 block text-caption text-fg-muted">To</span><input class="${FIELD_SM}" inputmode="decimal" data-keep="fe-max" data-fe-max="${id}|${fd.k}" value="${v[1]??''}" placeholder="Any"></label></div>
       <div class="mt-3 flex flex-wrap gap-1.5">${(fd.presets||[]).map(([l,a,b])=>`<button type="button" class="h-7 rounded-full bg-surface-sunken px-2.5 text-caption text-fg-secondary hover:text-fg aria-pressed:bg-primary aria-pressed:text-primary-fg" aria-pressed="${v[0]===a&&v[1]===b}" data-fe-preset="${id}|${fd.k}|${a??''}|${b??''}">${l}</button>`).join('')}</div>
-      <p class="mt-3 text-caption text-fg-muted">${fmtN(applyFilters(id,rows,fields).length)} match</p></div>`}
+      <p class="mt-3 text-caption text-fg-muted" aria-live="polite">${v[0]!=null&&v[1]!=null&&v[0]>v[1]?`From is more than To, so this shows ${u}${fmtN(v[1])}–${u}${fmtN(v[0])}. `:''}${fmtN(applyFilters(id,rows,fields).length)} match</p></div>`}
   if(fd.type==='time'){const v=s.f[fd.k]||'today';const r=parseR(v);
     const cnt=t=>{const m=t[3]!=null?t[3]:-1;for(let d=m;d<=0;d++)if(!dayMade(d))return '';return fmtN(rows.filter(t[2]).length)};
     const presets=TIMEP.map(t=>`<button type="button" role="radio" aria-checked="${v===t[0]}" data-fe-time="${id}|${fd.k}|${t[0]}" class="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body hover:bg-surface-muted"><span class="grid size-4 shrink-0 place-items-center rounded-full border border-line-control ${v===t[0]?'border-[5px] border-fg':''}"></span>${t[1]}<span class="ml-auto font-mono text-micro text-fg-muted">${cnt(t)}</span></button>`).join('');
@@ -127,6 +129,12 @@ function addMenu(id){const s=tv(id);const fields=FBFIELDS[id].filter(fd=>!fd.pin
   return `<div class="px-3 pb-2 pt-3"><label class="flex h-8 items-center gap-2 rounded-md border border-line-control bg-surface-sunken px-2 text-fg-muted">${ic('search',16,1,16)}<input data-keep="fa-q" data-autofocus class="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-muted" placeholder="Filter by…" value="${esc(s._aq||'')}" data-fa-q="${id}"></label></div>
   <div class="flex-1 overflow-auto px-1 pb-1" data-scroll>${l.map(fd=>`<button type="button" class="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body hover:bg-surface-muted" data-fa-pick="${id}|${fd.k}">${ic(fd.icon||'filter',18)}<span class="flex-1">${fd.label}</span>${isActive(fd,s.f[fd.k])?`<span class="size-1.5 rounded-full bg-accent"></span>`:''}</button>`).join('')||`<p class="px-3 py-6 text-center text-caption text-fg-muted">Nothing matches.</p>`}</div>`}
 const fdOf=(id,k)=>FBFIELDS[id].find(f=>f.k===k);
+/* One way to open a field editor, from "Add filter" or from its chip. The chip stays on the bar while the editor is open,
+   even if every option is unticked; an empty filter is dropped, and a reversed range tidied, only when the editor closes. */
+function openEditor(id,k){const s=tv(id),fd=fdOf(id,k);s._pq='';
+  if(!fd.pinned&&s._open!==k){s._open=k;window.rerender&&window.rerender()}
+  openPop('#fb-'+id+'-'+k,'fe-'+id+'-'+k,()=>fieldEditor(id,fd),fd.type==='time'?{width:'min(40rem,calc(100vw - 1rem))',maxH:'calc(100vh - 2rem)'}:{});
+  popOnClose=()=>{s._open=null;const v=s.f[k];if(v!=null&&!isActive(fd,v))delete s.f[k];else if(fd.type==='range'&&v)s.f[k]=[...rangeOf(v)];window.rerender&&window.rerender();return '#fb-'+id+'-add'}}
 const changed=id=>{const s=tv(id);s.page=1;s.sel.clear();s.allSel=false;s.view=null;window.rerender&&window.rerender();refreshPop()};
 let qT;
 document.addEventListener('input',e=>{const t=e.target;const d=t.dataset;
@@ -139,15 +147,14 @@ document.addEventListener('change',e=>{const t=e.target;const d=t.dataset;
   if(d.feOpt){const [id,k]=d.feOpt.split('|');const s=tv(id);const fd=fdOf(id,k);const v=new Set(s.f[k]||[]);let val=t.value;const o=fd.opts&&fd.opts.find(o=>String(o[0])===val);if(o)val=o[0];else if(fd.numeric)val=+val;t.checked?v.add(val):v.delete(val);s.f[k]=v;changed(id);return}
 });
 document.addEventListener('click',e=>{const t=e.target.closest('[data-fb-edit],[data-fb-clear],[data-fb-add],[data-fb-reset],[data-fa-pick],[data-fe-none],[data-fe-preset],[data-fe-time]');if(!t)return;const d=t.dataset;
-  if(d.fbEdit){const [id,k]=d.fbEdit.split('|');const s=tv(id);s._pq='';const key='fe-'+id+'-'+k;if(popKey===key){closePop();return}openPop('#fb-'+id+'-'+k,key,()=>fieldEditor(id,fdOf(id,k)),fdOf(id,k).type==='time'?{width:'min(40rem,calc(100vw - 1rem))',maxH:'calc(100vh - 2rem)'}:{});return}
+  if(d.fbEdit){const [id,k]=d.fbEdit.split('|');const key='fe-'+id+'-'+k;if(popKey===key){closePop();return}openEditor(id,k);return}
   if(d.fbClear){const [id,k]=d.fbClear.split('|');delete tv(id).f[k];closePop();changed(id);return}
   if(d.fbAdd){const id=d.fbAdd;tv(id)._aq='';if(popKey==='fa-'+id){closePop();return}openPop('#fb-'+id+'-add','fa-'+id,()=>addMenu(id),{width:'16rem'});return}
-  if(d.fbReset){const s=tv(d.fbReset);FBFIELDS[d.fbReset].forEach(fd=>{if(!fd.pinned)delete s.f[fd.k]});s.q='';closePop();changed(d.fbReset);return}
-  if(d.faPick){const [id,k]=d.faPick.split('|');const fd=fdOf(id,k);const s=tv(id);s._pq='';
+  if(d.fbReset){const s=tv(d.fbReset);FBFIELDS[d.fbReset].forEach(fd=>{if(!fd.pinned)delete s.f[fd.k];else if(fd.def!=null)s.f[fd.k]=fd.def});s._calA=null;s._calM=0;s.q='';closePop();changed(d.fbReset);return}
+  if(d.faPick){const [id,k]=d.faPick.split('|');const fd=fdOf(id,k);const s=tv(id);
     if(!isActive(fd,s.f[k]))s.f[k]=fd.type==='multi'?new Set():fd.type==='range'?[null,null]:fd.type==='time'?'today':'';
-    s._open=k;closePop();window.rerender&&window.rerender();
-    openPop('#fb-'+id+'-'+k,'fe-'+id+'-'+k,()=>fieldEditor(id,fd),fd.type==='time'?{width:'min(40rem,calc(100vw - 1rem))',maxH:'calc(100vh - 2rem)'}:{});popOnClose=()=>{s._open=null;if(!isActive(fd,s.f[k])){delete s.f[k]}window.rerender&&window.rerender()};return}
-  if(d.feNone){const [id,k]=d.feNone.split('|');tv(id).f[k]=new Set();changed(id);return}
+    closePop();openEditor(id,k);return}
+  if(d.feNone){const [id,k]=d.feNone.split('|');tv(id).f[k]=new Set();changed(id);const f=pop.querySelector('[data-fe-opt],[data-fe-q]');f&&f.focus();return}
   if(d.fePreset){const [id,k,a,b]=d.fePreset.split('|');tv(id).f[k]=[a===''?null:+a,b===''?null:+b];changed(id);return}
   if(d.feTime){const [id,k,v]=d.feTime.split('|');setTime(id,k,v,()=>changed(id));return}
 });
@@ -172,18 +179,28 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-dd],[data-
 
 /* ---------- table: header, rows, pagination, bulk ---------- */
 /* DataTable({ id, rows, cols:[{k,label,cell(row),sort(row),num,cls,hide,always}], href(row), selectable, bulk:[[key,label,icon]], empty }) */
-window.DataTable=({id,rows,cols,href,selectable,bulk=[],empty='',total,caption=''})=>{const s=tv(id);
+/* Sorting. defSort is the order the rows already come in (e.g. newest first); it shows as sorted, and a column's third click returns to it.
+   Text sorts A→Z first, numbers high→low first. Text compares like a person reads it (Álvaro next to Alex), and ties keep the default order. */
+const COLL=new Intl.Collator('en',{sensitivity:'base',numeric:true});
+const cmp=(x,y)=>x==null||x===''?(y==null||y===''?0:1):y==null||y===''?-1:typeof x==='string'||typeof y==='string'?COLL.compare(String(x),String(y)):x-y;
+const firstDir=c=>c.num?-1:1;const DTS={};
+window.DataTable=({id,rows,cols,href,selectable,bulk=[],empty='',total,caption='',defSort=null,fixed=false})=>{const s=tv(id);DTS[id]={cols,defSort};
   const vis=cols.filter(c=>c.always||(s.cols?s.cols.has(c.k):!c.hide));
-  let list=rows;if(s.sort){const c=cols.find(c=>c.k===s.sort[0]);if(c&&c.sort){const dir=s.sort[1];list=[...rows].sort((a,b)=>{const x=c.sort(a),y=c.sort(b);return (x<y?-1:x>y?1:0)*dir})}}
+  let list=rows;if(s.sort){const c=cols.find(c=>c.k===s.sort[0]);if(c&&c.sort){const dir=s.sort[1];list=rows.map((r,i)=>[c.sort(r),i,r]).sort((a,b)=>{const d=cmp(a[0],b[0]);return d?(a[0]==null||a[0]===''||b[0]==null||b[0]===''?d:d*dir):a[1]-b[1]}).map(x=>x[2])}else s.sort=null}
+  const eff=s.sort||defSort;
   const pages=Math.max(1,Math.ceil(list.length/s.size));if(s.page>pages)s.page=pages;
   const page=list.slice((s.page-1)*s.size,s.page*s.size);
   const pageIds=page.map(r=>r.id);const allOnPage=pageIds.length&&pageIds.every(x=>s.sel.has(x)||s.allSel);
   const nSel=s.allSel?list.length:s.sel.size;
   s._list=list;
-  const th=c=>`<th class="${c.num?'num':''} ${c.cls||''}" ${c.sort?`aria-sort="${s.sort&&s.sort[0]===c.k?(s.sort[1]>0?'ascending':'descending'):'none'}"`:''}>${c.sort?`<button type="button" class="inline-flex items-center gap-1 hover:text-fg ${c.num?'flex-row-reverse':''}" data-tv-sort="${id}|${c.k}">${c.label}<span class="${s.sort&&s.sort[0]===c.k?'text-fg':'opacity-0 group-hover:opacity-100'}">${ic(s.sort&&s.sort[0]===c.k&&s.sort[1]<0?'chevron-down':'chevron-up',14,1.2,14)}</span></button>`:c.label}</th>`;
+  const th=c=>{const on=eff&&eff[0]===c.k;const dir=on?eff[1]:firstDir(c);
+    return `<th class="${c.num?'num':''} ${c.cls||''}" ${c.sort?`aria-sort="${on?(dir>0?'ascending':'descending'):'none'}"`:''}>${c.sort?`<button type="button" class="group/s inline-flex items-center gap-1 rounded-xs align-middle hover:text-fg focus-visible:text-fg ${on?'text-fg':''} ${c.num?'flex-row-reverse':''}" data-tv-sort="${id}|${c.k}">${c.label}<span class="grid size-3.5 place-items-center ${on?'':'opacity-0 group-hover/s:opacity-60 group-focus-visible/s:opacity-60'}" aria-hidden="true">${ic(dir<0?'chevron-down':'chevron-up',14,1.2,14)}</span></button>`:c.label}</th>`};
+  /* fixed: column widths don't change with what's on the page, so sorting and paging never shift columns. From sm up only; phones scroll sideways as before. */
+  const wsum=fixed?vis.reduce((a,c)=>a+(c.w||160),selectable?48:0):0;
+  const colg=fixed?`<colgroup>${selectable?'<col class="sm:w-(--cw)" style="--cw:48px">':''}${vis.map(c=>`<col${c.w?` class="sm:w-(--cw)" style="--cw:${c.w}px"`:''}>`).join('')}</colgroup>`:'';
   const bulkBar=selectable&&nSel?`<div class="sticky top-0 z-10 mb-2 flex flex-wrap items-center gap-3 rounded-md bg-bar ring-1 ring-inset ring-bar-line px-3 py-2 text-body text-bar-fg" role="region" aria-label="Bulk actions"><b class="font-medium">${fmtN(nSel)} selected</b>${!s.allSel&&allOnPage&&list.length>page.length?`<button type="button" class="text-caption underline underline-offset-2 opacity-80 hover:opacity-100" data-tv-allsel="${id}">Select all ${fmtN(list.length)} that match</button>`:''}<span class="ml-auto flex flex-wrap gap-1">${bulk.map(([k,l,i])=>`<button type="button" class="${btn('inverse-ghost','sm','','leading')}" data-tv-bulk="${id}|${k}">${ic(i,16,1.2,16)}${l}</button>`).join('')}<button type="button" class="${btn('inverse-ghost','sm')}" data-tv-clear="${id}">Clear</button></span></div>`:'';
   if(!rows.length)return bulkBar+empty;
-  return `${bulkBar}<div class="overflow-x-auto"><table class="data-table group max-sm:min-w-160" ${caption?`aria-label="${esc(caption)}"`:''}><thead><tr>${selectable?`<th class="w-8"><input type="checkbox" class="checkbox" aria-label="Select this page" data-tv-page="${id}" ${allOnPage?'checked':''}></th>`:''}${vis.map(th).join('')}</tr></thead><tbody>
+  return `${bulkBar}<div class="overflow-x-auto"><table class="data-table group max-sm:min-w-160 ${fixed?'sm:table-fixed sm:min-w-(--tw)':''}" ${fixed?`style="--tw:${wsum}px"`:''} ${caption?`aria-label="${esc(caption)}"`:''}>${colg}<thead><tr>${selectable?`<th class="w-8"><input type="checkbox" class="checkbox" aria-label="Select this page" data-tv-page="${id}" ${allOnPage?'checked':''}></th>`:''}${vis.map(th).join('')}</tr></thead><tbody>
   ${page.map(r=>`<tr ${href?`data-go="${href(r)}" tabindex="0"`:''} ${s.sel.has(r.id)||s.allSel?'data-selected':''}>${selectable?`<td><input type="checkbox" class="checkbox" aria-label="Select ${esc(r.id)}" data-tv-row="${id}|${esc(r.id)}" ${s.sel.has(r.id)||s.allSel?'checked':''}></td>`:''}${vis.map(c=>`<td class="${c.num?'num':''} ${c.tdcls||''}">${c.cell(r)}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div>${Pagination(id,list.length,total)}`};
 window.Pagination=(id,n,total)=>{const s=tv(id);const pages=Math.max(1,Math.ceil(n/s.size));const p=s.page;
@@ -194,7 +211,11 @@ window.Pagination=(id,n,total)=>{const s=tv(id);const pages=Math.max(1,Math.ceil
     <span class="ml-auto flex items-center gap-2">Rows ${Dropdown({id:'size-'+id,value:String(s.size),options:[['25','25'],['50','50'],['100','100']],onPick:v=>{s.size=+v;s.page=1;rerender()}})}</span>
     <nav class="flex items-center gap-1" aria-label="Pages">${pb(p-1,'Previous page',p<=1)}${h}${pb(p+1,'Next page',p>=pages)}</nav></div>`};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tv-sort],[data-tv-page-go],[data-tv-allsel],[data-tv-clear],[data-tv-bulk]');if(!t)return;const d=t.dataset;e.stopPropagation();
-  if(d.tvSort){const [id,k]=d.tvSort.split('|');const s=tv(id);s.sort=s.sort&&s.sort[0]===k?(s.sort[1]>0?[k,-1]:null):[k,1];s.page=1;rerender();return}
+  if(d.tvSort){const [id,k]=d.tvSort.split('|');const s=tv(id);const D=DTS[id]||{cols:[]};const c=D.cols.find(c=>c.k===k)||{};const def=D.defSort;const f=firstDir(c);
+    /* default column: toggles between its default order and the reverse. Other columns: first order → reverse → back to default */
+    if(def&&def[0]===k)s.sort=s.sort&&s.sort[0]===k&&s.sort[1]!==def[1]?null:[k,-def[1]];
+    else s.sort=!s.sort||s.sort[0]!==k?[k,f]:s.sort[1]===f?[k,-f]:null;
+    s.page=1;s.view=null;rerender();return}
   if(d.tvPageGo){const [id,x]=d.tvPageGo.split('|');tv(id).page=+x;rerender();const m=document.querySelector('#main [data-fb="'+id+'"]')||document.querySelector('#main');m&&m.scrollIntoView({block:'start'});return}
   if(d.tvAllsel){tv(d.tvAllsel).allSel=true;rerender();return}
   if(d.tvClear){const s=tv(d.tvClear);s.sel.clear();s.allSel=false;rerender();return}

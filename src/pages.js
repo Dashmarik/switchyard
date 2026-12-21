@@ -207,7 +207,7 @@ function drawOverview(){
 /* ---------- payments ---------- */
 const PST=[['ok','Succeeded'],['cas','Recovered'],['fail','Failed'],['pend','Pending'],['abn','Abandoned'],['ref','Refunded']];
 const PAY_FIELDS=[
- {k:'time',label:'Time',type:'time',pinned:1,icon:'clock'},
+ {k:'time',label:'Time',type:'time',pinned:1,icon:'clock',def:'today'},
  {k:'st',label:'Status',type:'multi',icon:'circle',get:p=>p.st,opts:PST},
  {k:'type',label:'Type',type:'multi',icon:'pay',get:p=>p.type,opts:[['Deposit','Deposit'],['Withdrawal','Withdrawal']]},
  {k:'prov',label:'Provider',type:'multi',icon:'plug',get:p=>p.prov,label2:k=>PV[k]?PV[k].n:'No provider (declined by rule)'},
@@ -234,19 +234,19 @@ registerViews('pay',[
  {id:'b-uk-today',builtin:1,name:'UK cards today',sub:'Issuer GB · cards',f:{time:'today',c:new Set(['GB']),mg:new Set(['Card'])}},
 ]);
 const PAY_COLS=[
- {k:'id',label:'Payment',always:1,cell:p=>IdChip(p.id,'pay'),sort:p=>p.id},
- {k:'cu',label:'Customer',cell:p=>`<span class="block font-medium">${esc(p.cu)}</span><span class="text-caption text-fg-muted">${p.type.toLowerCase()} · ${p.c}</span>`,sort:p=>p.cu},
- {k:'m',label:'Method',cell:p=>`<span class="flex items-center gap-2 whitespace-nowrap">${MethodLogo(methodKey(p))}${esc(p.m)}${p.last4?`<span class="font-mono text-micro text-fg-muted">•${p.last4}</span>`:''}</span>`,sort:p=>p.m,tdcls:'max-sm:hidden',cls:'max-sm:hidden'},
- {k:'route',label:'Route',cell:p=>payRoute(p,true)},
- {k:'st',label:'Status',cell:p=>StatusBadge(...ST[p.st]),sort:p=>p.st},
- {k:'reason',label:'Decline reason',hide:1,cell:p=>p.reason?`<span class="whitespace-nowrap"><span class="font-mono text-micro text-fg-muted">${p.code}</span> ${esc(p.reason)}</span>`:'<span class="text-fg-muted">—</span>',sort:p=>p.reason},
- {k:'r',label:'Rule',hide:1,cell:p=>{const r=RULES.find(x=>x.id===p.r);return `<a class="lnk whitespace-nowrap font-normal" href="#rule-${p.r}">${esc(r?r.name:p.r)}</a>`},sort:p=>p.r},
- {k:'issuer',label:'Issuer',hide:1,cell:p=>`<span class="whitespace-nowrap">${esc(p.issuer||'—')}${p.bin?` <span class="font-mono text-micro text-fg-muted">${p.bin}</span>`:''}</span>`,sort:p=>p.issuer},
- {k:'fee',label:'Fee',hide:1,num:1,cell:p=>money(p.fee,'€'),sort:p=>p.fee},
- {k:'eur',label:'In EUR',hide:1,num:1,cell:p=>money(Math.round(p.eur*100)/100,'€'),sort:p=>p.eur},
- {k:'ms',label:'Auth time',hide:1,num:1,cell:p=>`<span class="font-mono text-micro">${(p.ms/1000).toFixed(2)} s</span>`,sort:p=>p.ms},
- {k:'a',label:'Amount',always:1,num:1,cell:p=>`<span class="whitespace-nowrap">${p.type==='Withdrawal'?'−':''}${money(p.a,p.cur)}</span>`,sort:p=>p.eur},
- {k:'t',label:'Time',num:1,cell:p=>`<span class="font-mono text-micro text-fg-muted">${p.day===-1?'Yday ':p.day?dayLbl(p.day)+' ':''}${p.t}</span>`,sort:p=>p.day*86400+p.ts,tdcls:'max-sm:hidden',cls:'max-sm:hidden'},
+ {k:'id',label:'Payment',always:1,w:140,cell:p=>IdChip(p.id,'pay'),sort:p=>p.id},
+ {k:'cu',label:'Customer',cell:p=>`<span class="block truncate font-medium">${esc(p.cu)}</span><span class="block truncate text-caption text-fg-muted">${p.type.toLowerCase()} · ${p.c}</span>`,sort:p=>p.cu},
+ {k:'m',label:'Method',w:190,cell:p=>`<span class="flex min-w-0 items-center gap-2 whitespace-nowrap">${MethodLogo(methodKey(p))}<span class="truncate">${esc(p.m)}${p.last4?` <span class="font-mono text-micro text-fg-muted">•${p.last4}</span>`:''}</span></span>`,sort:p=>p.m,tdcls:'max-sm:hidden',cls:'max-sm:hidden'},
+ {k:'route',label:'Route',w:100,cell:p=>payRoute(p,true)},
+ {k:'st',label:'Status',w:130,cell:p=>StatusBadge(...ST[p.st]),sort:p=>ST[p.st][1]},
+ {k:'reason',label:'Decline reason',hide:1,w:240,cell:p=>p.reason?`<span class="block truncate"><span class="font-mono text-micro text-fg-muted">${p.code}</span> ${esc(p.reason)}</span>`:'<span class="text-fg-muted">—</span>',sort:p=>p.reason},
+ {k:'r',label:'Rule',hide:1,w:180,cell:p=>{const r=RULES.find(x=>x.id===p.r);return `<a class="lnk block truncate font-normal" href="#rule-${p.r}">${esc(r?r.name:p.r)}</a>`},sort:p=>{const r=RULES.find(x=>x.id===p.r);return r?r.name:p.r}},
+ {k:'issuer',label:'Issuer',hide:1,w:220,cell:p=>`<span class="block truncate">${esc(p.issuer||'—')}${p.bin?` <span class="font-mono text-micro text-fg-muted">${p.bin}</span>`:''}</span>`,sort:p=>p.issuer},
+ {k:'fee',label:'Fee',hide:1,num:1,w:100,cell:p=>money(p.fee,'€'),sort:p=>p.fee},
+ {k:'eur',label:'In EUR',hide:1,num:1,w:120,cell:p=>money(Math.round(p.eur*100)/100,'€'),sort:p=>p.eur},
+ {k:'ms',label:'Auth time',hide:1,num:1,w:110,cell:p=>`<span class="font-mono text-micro">${(p.ms/1000).toFixed(2)} s</span>`,sort:p=>p.ms},
+ {k:'a',label:'Amount',always:1,num:1,w:130,cell:p=>`<span class="whitespace-nowrap">${p.type==='Withdrawal'?'−':''}${money(p.a,p.cur)}</span>`,sort:p=>p.eur},
+ {k:'t',label:'Time',num:1,w:120,cell:p=>`<span class="font-mono text-micro text-fg-muted">${p.day===-1?'Yday ':p.day?dayLbl(p.day)+' ':''}${p.t}</span>`,sort:p=>p.day*86400+p.ts,tdcls:'max-sm:hidden',cls:'max-sm:hidden'},
 ];
 registerCols('pay',PAY_COLS);window.PAY_FIELDS=PAY_FIELDS;
 function pgPayments(state){
@@ -262,7 +262,7 @@ function pgPayments(state){
   let body;
   if(state==='loading')body=`<table class="data-table"><thead><tr><th>Payment</th><th>Customer</th><th>Route</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>${Array.from({length:11},()=>`<tr><td>${Skeleton(70)}</td><td>${Skeleton(110+rnd2()*60,'mb-1')}${Skeleton(70,'h-2')}</td><td>${Skeleton(120)}</td><td>${Skeleton(70,'h-5 rounded-full')}</td><td class="num">${Skeleton(60,'ml-auto')}</td></tr>`).join('')}</tbody></table>`;
   else if(state==='error')body=EmptyState({icon:`<span class="text-danger">${ic('alert',20)}</span>`,title:'Couldn’t load payments',body:'Switchyard didn’t answer in 10 seconds. Nothing is lost: routing keeps running, only this list failed.',extra:`<p class="mb-4 font-mono text-micro text-fg-muted">Error 503 · request 8f2c1a</p>`,actions:`${Button({variant:'primary',href:'#payments',icon:'retry'},'Try again')}${Button({},'Status page')}`});
-  else body=DataTable({id:'pay',rows:all,cols:PAY_COLS,href:p=>'#pay-'+p.id.slice(4),selectable:true,caption:'Payments',
+  else body=DataTable({id:'pay',rows:all,cols:PAY_COLS,href:p=>'#pay-'+p.id.slice(4),selectable:true,caption:'Payments',defSort:['t',-1],fixed:true,
     bulk:[['retry','Retry','retry'],['refund','Refund','rotate-ccw'],['export','Export','dl']],
     empty:EmptyState({icon:ic('inbox',20),title:'No payments match',body:'Nothing matches these filters. Remove one, or widen the time range.',actions:Button({variant:'primary','data-fb-reset':'pay'},'Clear filters')})});
   return head+`<section class="${PANEL}">${tabs}${state==='error'?'':bar}${body}</section>`;
@@ -719,7 +719,13 @@ function pageEnter(h){const key=h.replace(/-.*/,'');if(key===window._pgKey)retur
   els.slice(0,14).forEach((el,i)=>{el.style.setProperty('--rise-d',Math.min(i,8)*55+'ms');el.classList.add('rise');
     el.addEventListener('animationend',function f(e){if(e.target!==el)return;el.classList.remove('rise');el.style.removeProperty('--rise-d');el.removeEventListener('animationend',f)})});
 }
-window.rerender=()=>{const y=scrollY;route();scrollTo(0,y)};
+/* Re-render in place: keep scroll, and keep focus on the same control (matched by id or its data-* key),
+   so sorting, tabs and filters don't drop keyboard users back at the top of the page. */
+const focusKey=el=>{if(!el||el===document.body||!document.getElementById('main').contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);
+  for(const a of el.attributes)if(a.name.startsWith('data-')&&!['data-selected','data-open'].includes(a.name))return `[${a.name}="${CSS.escape(a.value)}"]`;return null};
+window.rerender=()=>{const y=scrollY;const ae=document.activeElement;const k=focusKey(ae);const inBar=ae&&ae.closest&&ae.closest('[data-fb]');const caret=ae&&ae.selectionStart;
+  route();scrollTo(0,y);
+  if(k&&document.activeElement===document.body){const n=document.querySelector('#main '+k)||(inBar&&document.querySelector('#main [data-fb] input[type=search]'));if(n){n.focus({preventScroll:true});if(caret!=null&&n.setSelectionRange)try{n.setSelectionRange(caret,caret)}catch(e){}}}};
 window.route=route;
 }
 
