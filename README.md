@@ -22,7 +22,7 @@ Switchyard is one console that **routes** each payment, **explains** what happen
 | Area | What it shows |
 |---|---|
 | Overview | Live approval rate by provider, "Needs attention" queue, routes, a live payments feed (notable by default) |
-| Payments | Filterable table, payment detail with the route taken, attempt timeline and raw log |
+| Payments | Filterable, sortable table with resizable columns, payment detail with the route taken, attempt timeline and raw log |
 | Routing | Ordered rule tiles (first match wins), provider drag-in, rule panel, guided new-rule flow |
 | Approvals | Request list joined to a reading pane, two-person approval, "Why is this here?" with the rules that matched |
 | Providers, Checkout, Invoices | Provider health and balances, cashier methods and order with a client preview, invoices with a payable drawer |
